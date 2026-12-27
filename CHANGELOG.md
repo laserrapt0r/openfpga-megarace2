@@ -1,0 +1,13 @@
+# Changelog
+
+## 0.2.17 – 2026-12-27
+
+First public version.
+
+- Runs the unchanged English, French or German GOG.com version of *MegaRace II* from your own files
+- Intro, videos, menus, races on all six tracks, music and sound effects, both picture sizes
+- Settings and saved games are kept on the SD card, separately for each language. Every save carries a checksum and is read
+  back after writing
+- Track film is read from the card and unpacked ahead of time, so that busy scenes keep their speed
+- The processor sleeps while the game waits
+- `M.EXE` is recognised by its size and checksum

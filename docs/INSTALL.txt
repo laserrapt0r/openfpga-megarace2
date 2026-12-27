@@ -1,0 +1,66 @@
+MegaRace II for Analogue Pocket (openfpgaOS app)
+================================================
+
+This package contains NO game data. You need your own copy of the DOS game
+MegaRace II (Cryo Interactive / Mindscape, 1996), as sold by
+GOG.com. It is not affiliated with or endorsed by the rights holders.
+
+1. Unzip this package to the root of your SD card and merge the folders.
+2. Install the game on a computer. English, French and
+   German work. For each language put two files into Assets/megarace2/common/
+   on the SD card. XX is en, fr or de:
+     megarace2-XX.gog   the file MEGARACE2.gog, unmodified (about 860 MB)
+     megarace2-XX.zip   a ZIP file you make yourself. It must contain M.EXE, all
+                     *.INI, *.DIG, *.HLZ and *.DAT files and the folders CARS,
+                     DATA640, MUSIC, OBJS, RESO, SFX, SOURIS and TEXTE.
+   Zipping the whole game folder without MEGARACE2.gog works as well.
+3. Start the core "MegaRace II" and choose the entry of your language. One
+   language is enough. Each language has its own settings and saved games.
+
+Tested: version 1.01 from GOG.com
+  de  MEGARACE2.gog  899244032 bytes  MD5 ae6092ebf8704a9fb207cb8351136239
+      M.EXE            1112031 bytes  MD5 f8649e7e36fa77ee3d812288df3bac55
+  en  MEGARACE2.gog  913346560 bytes  MD5 707cae769d3fb7783fa482c2ba9c2625
+      M.EXE            1110335 bytes  MD5 a6c3421d5dedfc84b56f11b5b24c3475
+  fr  MEGARACE2.gog  872980480 bytes  MD5 6c272fd4e9e00e9a507c4f65c254f013
+      M.EXE            1112015 bytes  MD5 9b0bc7842f73d18b6d84ff32c7699004
+M.EXE must be exactly one of these versions.
+
+"Graphikausschnitt: Niedrig" (low picture size) is preset. "Hoch" (high) looks
+sharper; you can change it in the game's setup screen.
+
+Controls
+               Race                       Menus
+  D-pad, stick steer                      move the pointer
+  A            accelerate                 click
+  B            brake                      back (Esc)
+  R / L        fire forward / backward
+  X / Y        next front / rear weapon   Y: "Yes" (yes/no questions), X: right click
+  Start        pause bar, skip a video    back (Esc)
+  Select       fire backward              Enter
+  In the pause bar the D-pad moves the pointer and A clicks.
+  Docked: the triggers accelerate and brake.
+  The button layout expects the game's default keys.
+
+Settings and saved games are stored in Saves/. The game can only save between two
+races of a championship. All save slots keep the name "No save", because
+naming them needs a keyboard; the picture on the right shows what is in a slot.
+
+How it works: the core translates the original program into RISC-V code while
+it runs and answers its DOS, BIOS, VGA and sound calls. No game code is
+included.
+
+License: GPL-3.0-or-later, (C) 2026 laserrapt0r. Source code:
+  https://github.com/laserrapt0r/openfpga-megarace2
+
+Third-party parts
+  os25.rbf_r, loader.bin, os.bin: openfpgaOS, (c) 2026 ThinkElastic, Apache
+  License 2.0, https://github.com/openfpgaOS - full texts in
+  Cores/laserrapt0r.MegaRace2/LICENSE.txt.
+  megarace2.elf contains musl libc (MIT), the openfpgaOS SDK runtime
+  (Apache-2.0) and libgcc (GPL-3.0-or-later with the GCC Runtime Library
+  Exception). It uses polynomial coefficients from Cephes by Stephen L. Moshier
+  (https://www.netlib.org/cephes/).
+
+Use of AI: code, tests and documentation were written by Claude (Anthropic)
+using Claude Code, directed by laserrapt0r.

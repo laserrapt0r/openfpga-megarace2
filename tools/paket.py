@@ -1,0 +1,108 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""SD-Karten-Paket bauen: python3 -I tools/paket.py -> dist/megarace2-pocket-v<version>.zip
+Enthaelt KEINE Spieldateien; der Nutzer legt sie selbst nach Assets/megarace2/common/.
+SPIEL=<Ordner mit den Spieldateien>: prueft zusaetzlich, dass kein Abschnitt daraus im Paket steckt."""
+import argparse, hashlib, json, os, re, struct, zipfile
+W = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+AUTOR, KURZ, PLATT, URL = "laserrapt0r", "MegaRace2", "megarace2", "https://github.com/laserrapt0r/openfpga-megarace2"; KERN = AUTOR + "." + KURZ
+SPRACHEN = (("de", "Deutsch"), ("en", "English"), ("fr", "Francais")); IDS = (4, 5)
+RBF = "os25.rbf_r"
+
+# ---- Bilder: vollstaendig hier gezeichnet, keine Grafik aus dem Spiel
+def zeichen():
+    t = open(W + "/tools/schrift.h", encoding="utf-8").read(); return [[int(x, 0) for x in z.split(",")] for z in re.findall(r"\{([0-9A-Fa-fx,]+)\}", t)]
+def kodieren(b, w, h):          # Pocket-Format: 90 Grad gegen den Uhrzeigersinn, je Pixel [Helligkeit, 0]
+    o = bytearray()
+    for x in range(w - 1, -1, -1):
+        for y in range(h): o += bytes((b[y][x], 0))
+    return bytes(o)
+def schrift(b, t, x0, y0, g, hell, schatten=None):
+    F = zeichen()
+    for d, f in (((g // 2, schatten),) if schatten is not None else ()) + ((0, hell),):
+        for i, c in enumerate(t):
+            for s, z in enumerate(F[ord(c) - 32]):
+                for r in range(8):
+                    if z >> r & 1:
+                        for y in range(g):
+                            for x in range(g): b[y0 + r * g + y + d][x0 + (i * 6 + s) * g + x + d] = f
+def bilder():
+    p = [[0] * 521 for _ in range(165)]; schrift(p, "MegaRace 2", 24, 54, 8, 255)
+    s = [[0] * 36 for _ in range(36)]; schrift(s, "MR2", 1, 11, 2, 255)
+    return kodieren(p, 521, 165), kodieren(s, 36, 36)
+
+def j(o): return (json.dumps(o, indent=4) + "\n").encode()
+def lies(p): return open(p, "rb").read()
+
+def main():
+    a = argparse.ArgumentParser(); a.add_argument("--datum", default="2026-12-27")
+    a.add_argument("--sdk", default=os.environ.get("OPENFPGA_SDK") or os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "openfpga-breakfree/openfpgaSDK-1.0.0")); a = a.parse_args()
+    version = re.search(r'#define VERSION "([^"]+)"', open(W + "/pocket/main.c", encoding="utf-8").read())[1]
+    man = {z.split()[1][2:]: z.split()[0] for z in open(a.sdk + "/runtime/MANIFEST") if z.strip() and z[0] != "#"}
+    rt = {}
+    for n in ("os.bin", "loader.bin", RBF):
+        rt[n] = lies(a.sdk + "/runtime/pocket/" + n); assert hashlib.md5(rt[n]).hexdigest() == man["pocket/" + n], n
+    slot = lambda i, n, e, **k: dict({"id": i, "name": n, "required": False, "parameters": 0, "extensions": e, "deferload": True}, **k)
+    slots = [{"id": 0, "name": "Game", "required": True, "parameters": 275, "extensions": ["json"]}, slot(1, "OS Binary", ["bin"]), slot(2, "OS Config", ["ini"]), slot(3, "Application", ["elf"])]
+    slots += [slot(i, n, [n[-3:]]) for i, n in zip(IDS, ("CD image .gog", "Game files .zip"))]
+    # Das OS schreibt die Groesse der Sicherung fest an Platz 9 der Slot-Tabelle: Slot 10 muss der zehnte Eintrag sein, und alle davor
+    # muessen eine Datei haben. Id 8 und 9 sind fuer Sicherungen vergeben, deshalb 20.
+    slots += [slot(6, "Unused 1", ["ini"]), slot(7, "Unused 2", ["ini"]), slot(20, "Unused 3", ["ini"])]
+    slots += [{"id": 10, "name": "Settings and Saves", "required": False, "parameters": "0x84", "nonvolatile": True, "address": "0x20100000", "size_maximum": "0x40000", "extensions": ["sav"]}]
+    assert [s["id"] for s in slots].index(10) == 9
+    bild, icon = bilder(); K = "Cores/%s/" % KERN; C = "Assets/%s/common/" % PLATT; d = {}
+    M = {"magic": "APF_VER_1"}
+    d[K + "core.json"] = j({"core": dict(M, metadata={"platform_ids": [PLATT], "shortname": KURZ, "description": "MegaRace II (DOS, 1996) on openfpgaOS. Bring your own game files.", "author": AUTOR, "url": URL, "version": version, "date_release": a.datum},
+        framework={"target_product": "Analogue Pocket", "version_required": "2.2", "sleep_supported": False, "dock": {"supported": True, "analog_output": False}, "hardware": {"link_port": True, "cartridge_adapter": 0}},
+        cores=[{"name": RBF[:4], "id": 0, "filename": RBF, "chip32_vm": "loader.bin"}])})
+    d[K + "data.json"] = j({"data": dict(M, data_slots=slots)})
+    d[K + "audio.json"] = j({"audio": M}); d[K + "variants.json"] = j({"variants": dict(M, variant_list=[])}); d[K + "interact.json"] = j({"interact": dict(M, variables=[], messages=[])})
+    d[K + "input.json"] = j({"input": dict(M, controllers=[{"type": "default", "mappings": [{"id": i, "name": n, "key": ("pad_trig_" if k in "lr" else "pad_btn_") + k} for i, (n, k) in enumerate(
+        (("Accelerate / Click", "a"), ("Brake / Back", "b"), ("Next front weapon", "x"), ("Rear weapon / Yes", "y"), ("Fire backward", "l"), ("Fire forward", "r"), ("Pause / Back", "start"), ("Enter", "select")))]}])})
+    # Reihenfolge der Skalierer-Plaetze gibt das OS vor (SDK-Vorlage)
+    d[K + "video.json"] = j({"video": dict(M, scaler_modes=[{"width": w, "height": h, "aspect_w": x, "aspect_h": y, "rotation": 0, "mirror": 0} for w, h, x, y in
+        ((320, 240, 4, 3), (320, 200, 4, 3), (320, 224, 10, 7), (320, 256, 5, 4), (320, 288, 10, 9), (400, 300, 4, 3), (256, 240, 4, 3), (640, 480, 4, 3))])})
+    d[K + "icon.bin"] = icon; d[K + "loader.bin"] = rt["loader.bin"]; d[K + RBF] = rt[RBF]
+    for k, sprache in SPRACHEN: d["Assets/%s/%s/MegaRace II (%s).json" % (PLATT, KERN, sprache)] = j({"instance": dict(M, data_slots=[{"id": i, "filename": n} for i, n in
+        ((1, "os.bin"), (2, "megarace2.ini"), (3, "megarace2.elf")) + tuple((i, "megarace2-%s.%s" % (k, e)) for i, e in zip(IDS, ("gog", "zip"))) + ((6, "megarace2.ini"), (7, "megarace2.ini"), (20, "megarace2.ini"), (10, "megarace2-%s.sav" % k),)])})
+    elf = lies(W + "/build/megarace2.elf"); assert elf[:5] == b"\x7fELF\x01" and struct.unpack_from("<H", elf, 18)[0] == 243
+    assert b"ABWEICHUNG" not in elf and b"tasten.txt" not in elf and b"STAT %u" not in elf and version.encode() in elf, "megarace2.elf ist ein Pruefbau oder veraltet"
+    d[C + "os.bin"] = rt["os.bin"]; d[C + "megarace2.elf"] = elf; d[C + "megarace2.ini"] = b"[os]\r\nGAME=MEGARACE2\r\nINSTANCE=MEGARACE2\r\nELF=megarace2.elf\r\n"
+    d["Platforms/%s.json" % PLATT] = j({"platform": {"category": "Computer", "name": "MegaRace II", "year": 1996, "manufacturer": "Cryo Interactive"}})
+    d["Platforms/_images/%s.bin" % PLATT] = bild
+    # Fuer openFPGA Library, pupdate und Pocket Sync: KI-Angabe (openfpga-ai-check) und Beschreibung
+    d[K + "updaters.json"] = j({"declare_ai": ["Claude"]})
+    crlf = lambda t: t.replace("\r\n", "\n").replace("\n", "\r\n").encode()
+    d[K + "info.txt"] = d["MEGARACE2_INSTALL.txt"] = crlf(open(W + "/docs/INSTALL.txt", encoding="utf-8").read())
+    t = "MegaRace II core for Analogue Pocket: license texts and notices of all parts"
+    for n, p in (("MegaRace II core - LICENSE", W + "/LICENSE"), ("openfpgaOS SDK - LICENSE", a.sdk + "/LICENSE"), ("openfpgaOS SDK - NOTICE", a.sdk + "/NOTICE"), ("openfpgaCore - NOTICE", W + "/docs/openfpgaCore_NOTICE.txt"), ("musl - COPYRIGHT", a.sdk + "/src/sdk/musl/COPYRIGHT"), ("GCC Runtime Library Exception", W + "/docs/GCC_RUNTIME_EXCEPTION.txt")):
+        t += "\n\n==== %s ====\n\n%s" % (n, open(p, encoding="utf-8", errors="replace").read())
+    t += "\n\n==== Cephes ====\n\nmegarace2.elf uses polynomial coefficients for sine, cosine and arctangent from the\nCephes Math Library by Stephen L. Moshier, https://www.netlib.org/cephes/\n"
+    d[K + "LICENSE.txt"] = crlf(t)
+    # Sperre: kein Spielinhalt im Paket
+    for n in d: assert not n.lower().endswith((".exe", ".gog", ".zip", ".hlz", ".ubb", ".dig")), n
+    sp = os.environ.get("SPIEL")
+    if sp:
+        alles = {n: i for n, i in d.items()}
+        for o in ("src", "pocket", "host", "tools", "docs"):
+            for n in os.listdir(os.path.join(W, o)): alles[o + "/" + n] = lies(os.path.join(W, o, n))
+        fenster = {}
+        for n, i in alles.items():
+            for p in range(0, len(i) - 32, 32): fenster.setdefault(i[p:p + 32], n)
+        z = 0; quellen = []                 # jede Stelle der Spieldateien gegen alle 32-Byte-Stuecke von Paket und Quellen
+        for q in sorted(n for n in os.listdir(sp) if n.endswith(".zip")):
+            with zipfile.ZipFile(os.path.join(sp, q)) as f: quellen += [(q + ":" + n, f.read(n)) for n in f.namelist() if not n.endswith("/")]
+        for q, b in quellen:
+            for v in range(0, len(b) - 32, 1 if len(b) < 4 << 20 else 5):
+                s = b[v:v + 32]
+                if s in fenster and len(set(s)) > 12: print("GLEICH", fenster[s], q, hex(v), s); z += 1
+        assert not z, "Spieldaten im Paket oder in den Quellen"
+        print("Gegenprobe: kein Abschnitt aus", len(quellen), "Spieldateien in Paket und Quellen")
+    os.makedirs(W + "/dist", exist_ok=True); z = W + "/dist/megarace2-pocket-v%s.zip" % version; dt = tuple(map(int, a.datum.split("-"))) + (0, 0, 0)
+    with zipfile.ZipFile(z, "w", zipfile.ZIP_DEFLATED) as f:
+        for n in sorted(d): i = zipfile.ZipInfo(n, dt); i.compress_type = zipfile.ZIP_DEFLATED; i.external_attr = 0o644 << 16; f.writestr(i, d[n])
+    print(z, os.path.getsize(z), hashlib.md5(lies(z)).hexdigest())
+    for n, (w, h) in (("plattform", (521, 165)), ("symbol", (36, 36))):
+        b = bild if n == "plattform" else icon
+        with open(W + "/build/%s.ppm" % n, "wb") as f: f.write(b"P6\n%d %d\n255\n" % (w, h) + b"".join(bytes((b[((w - 1 - x) * h + y) * 2],)) * 3 for y in range(h) for x in range(w)))
+main()
