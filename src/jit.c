@@ -396,6 +396,7 @@ static u32 h_versetzt(u8 *a, const u8 *b, u32 n){ u32 n0 = n; while ((u32)a & 3)
     for (; n >= 8; n -= 4) { u32 c = *q++; *z++ = v >> k | c << k2; v = c; } return n0 - n; }
 static void h_movsd(u32 *z, const u32 *q, u32 n){ u32 ab = (u32)z - (u32)q; if (ab < 4) { if (ab) { u8 *a = (u8 *)z; const u8 *b = (const u8 *)q; for (; n; n--, a += 4, b += 4) { u32 v; memcpy(&v, b, 4); memcpy(a, &v, 4); } } return; }
     if (((u32)z | (u32)q) & 3) { u8 *a = (u8 *)z; const u8 *b = (const u8 *)q; n *= 4; if (ab & 3 || n < 16) { if (n >= 24 && ab >= 32 && ab & 3) { u32 m = h_versetzt(a, b, n); a += m; b += m; n -= m; } for (; n; n--) *a++ = *b++; return; } while ((u32)a & 3) *a++ = *b++, n--; for (; n >= 4; n -= 4, a += 4, b += 4) *(u32 *)a = *(const u32 *)b; for (; n; n--) *a++ = *b++; return; }
+    if (ab >= 32) for (; n >= 8; n -= 8, z += 8, q += 8) { u32 a = q[0], b = q[1], c = q[2], d = q[3], e = q[4], f = q[5], g = q[6], h = q[7]; z[0] = a; z[1] = b; z[2] = c; z[3] = d; z[4] = e; z[5] = f; z[6] = g; z[7] = h; }
     if (ab >= 16) for (; n >= 4; n -= 4, z += 4, q += 4) { u32 a = q[0], b = q[1], c = q[2], d = q[3]; z[0] = a; z[1] = b; z[2] = c; z[3] = d; } for (; n; n--) *z++ = *q++; }
 static void h_movsb(u8 *z, const u8 *q, u32 n){ u32 ab = (u32)z - (u32)q; if (n >= 16 && !(ab & 3) && ab >= 4) { while ((u32)z & 3) *z++ = *q++, n--; h_movsd((u32 *)z, (const u32 *)q, n >> 2); z += n & ~3u; q += n & ~3u; n &= 3; } else if (n >= 24 && ab & 3 && ab >= 32) { u32 m = h_versetzt(z, q, n); z += m; q += m; n -= m; } for (; n; n--) *z++ = *q++; }
 /* Kopierleiter: n-mal je 4 Byte in zwei Zeilen mit Abstand t, in der Reihenfolge der x86-Befehle, falls sich die Bereiche beruehren */
@@ -607,6 +608,22 @@ static int leiter(In *d, u32 a){
     if ((e[1].base == q ? e[1].idx : e[1].idx == q ? e[1].base : -1) != t || (e[4].base == z ? e[4].idx : e[4].idx == z ? e[4].base : -1) != t || e[2].rm != q || e[5].rm != z || e[3].reg != x || e[4].reg != y) return 0;
     u32 l = b - a, k = 1; while (k < 200 && b + l - LO < N_IP && !memcmp(gm + a, gm + b, l)) k++, b += l; if (k < 3) return 0;
     k--; memset(d, 0, sizeof *d); d->ip = a; d->len = (u8)l; d->esc = 1; d->op = 0x0F; d->imm = k; d->imm2 = (u16)l; d->base = (s8)z; d->idx = (s8)q; d->reg = (u8)t; d->rm = (u8)(x | y << 4); return 1; }
+/* Kopierschleife ab a: ein Doppelwort laden, ablegen, beide Zeiger um 4 weiter, LOOP zurueck nach a. Aus welchen Befehlen sie besteht, ist gleich (MOV und ADD oder LODSD, STOSD),
+ * auch ein Segment vor einem der Zeiger. Vor dem ersten Befehl kopiert h_movsd alles bis auf den letzten Durchgang, in Stuecken von hoechstens 16 KB, damit Unterbrechungen nicht warten;
+ * der letzte laeuft wie geschrieben und setzt Register und Flags */
+static void kopierschleife(u32 a){
+    int q = -1, z = -1, sq = 0, sz = 0, wq = 0, wz = 0; u32 b = a; if (a + 24 - LO >= N_IP) return;
+    for (int i = 0; ; i++) { In d; dec(&d, b); b += d.len; if (i > 4 || d.esc || d.osz != 4 || d.rep || (d.a16 && !d.mem) || BIT(b_stelle, d.ip) || rueck(d.ip)) return;
+        if (d.op == 0xE2) { if (d.imm != a || wq != 4 || wz != 4) return; break; }
+        if (d.op == 0xAD && q < 0 && !d.seg) q = SI, wq = 4;
+        else if (d.op == 0xAB && q >= 0 && z < 0 && !d.seg) z = DI, wz = 4;
+        else if ((d.op == 0x8B || d.op == 0x89) && d.mem && !d.a16 && d.reg == AX && d.base >= 0 && d.idx < 0 && !d.disp) { if (d.op == 0x8B ? q >= 0 : q < 0 || z >= 0) return; if (d.op == 0x8B) q = d.base, sq = (int)d.seg; else z = d.base, sz = (int)d.seg; }
+        else if (d.op == 0x83 && !d.mem && !d.reg && d.imm == 4) { if (d.rm == q && !wq) wq = 4; else if (d.rm == z && !wz) wz = 4; else return; }
+        else return; }
+    if (q == z || q == AX || z == AX || q == CX || z == CX || q == SP || z == SP) return;
+    li(t0, 32); u32 *kurz = bra(BLTU, RX(CX), t0); addi(a2, RX(CX), -1); li(t0, 4096); u32 *passt = bra(BGEU, t0, a2); mv(a2, t0); fix(passt);
+    add(a0, RX(z), s1); add(a1, RX(q), s1); if (sz) { lw(t1, s0, OFS(sb) + 4 * (sz - 1)); add(a0, a0, t1); } if (sq) { lw(t1, s0, OFS(sb) + 4 * (sq - 1)); add(a1, a1, t1); }
+    slli(t0, a2, 2); add(RX(z), RX(z), t0); add(RX(q), RX(q), t0); sub(RX(CX), RX(CX), a2); leicht(h_movsd); fix(kurz); }
 #define WEITE(d) ((d)->esc && (d)->op == 0x0F ? (d)->imm * (d)->imm2 : (d)->len)
 /* ein Befehl; 0 = kann nur der Interpreter, 2 = Block endet */
 /* Segmentregister: meist kommt der Wert wieder hinein, der schon drin ist, dann ist nichts zu tun */
@@ -1077,6 +1094,9 @@ block:
     int rolle = 1;
 #else
     int rolle = 0;
+#endif
+#ifndef JIT_PRUEF                           /* der Pruefbau vergleicht Durchgang fuer Durchgang */
+    kopierschleife(ip);
 #endif
     u32 *cp_a = cp; const int ns_a = n_seite;
 lesen:;

@@ -208,3 +208,6 @@ void dos_int(int n){
     case 0x21: int21(); return; case 0x2F: if (W(rAX) == 0x1500) { SET16(rBX, 1); SET16(rCX, 3); } else if (W(rAX) != 0x1600 && W(rAX) != 0x1686) plat_log("INT 2F AX=%x\n", (unsigned)W(rAX)); return;
     case 0x31: int31(); return; case 0x33: int33(cpu.r); return;
     default: if (n >= 8 && n < 16) { io_out(0x20, 0x20, 1); return; } plat_log("INT %02x AX=%x bei %x\n", n, (unsigned)rAX, (unsigned)cpu.ip); } }
+#ifdef KURZRENNEN                           /* Pruefbau: Speicherlage des Spiels */
+void dos_lage(void){ u32 n = 0, b = 0, d = 0; for (int i = 0; i < NB; i++) { if (heap[i].n) n++, b += heap[i].n; if (dosb[i].n) d += dosb[i].n; } plat_log("LAGE Bloecke %u, belegt %u KB, groesste Luecke %u KB, DOS %u KB\n", (unsigned)n, (unsigned)b / 1024, (unsigned)groesste(heap, HEAP0, HEAP_ENDE) / 1024, (unsigned)d / 1024); }
+#endif

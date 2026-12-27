@@ -40,12 +40,21 @@ int spiel_vorbereiten(const u8 *datei, u32 dateilaenge){
     unsigned f = 0; while (f < 3 && F[f].gross != dateilaenge) f++; if (f == 3) return 1; dv = F[f].dv; auto_an = F[f].auto_an; ja = F[f].ja;
     u32 h = 2166136261u, w; for (u32 i = 0; i < dateilaenge; i += 4) { w = 0; memcpy(&w, datei + i, dateilaenge - i < 4 ? dateilaenge - i : 4); h = (h ^ w) * 16777619u; } if (h != F[f].summe) return 1;
     for (unsigned i = 0; i < sizeof hk / sizeof *hk; i++) { gm[hk[i].a] = 0x0F; gm[hk[i].a + 1] = 0x0B; gm[hk[i].a + 2] = hk[i].nr; gm[hk[i].a + 3] = 0xC3; if (hk[i].nr > 6 && hk[i].nr < 11) memset(gm + hk[i].a + 3, 0x90, hk[i].nr == 8 ? 3 : 2); }
+    static const u32 schub[] = { 0x427F76, 0x428682, 0x428ABE, 0x429667, 0x429992, 0x42A2B0 };      /* hier legt das Spiel den Schritt ab, um den es zwei zusammengestossene Wagen auseinanderschiebt */
+    for (unsigned i = 0; i < sizeof schub / sizeof *schub; i++) memcpy(gm + schub[i], "\x0F\x0B\x0E\x90\x90\x90", 6);
 #ifdef DEMO                                 /* Pruefbau: Jedes Rennen laeuft im Demo-Modus des Spiels, der Rechner faehrt auch den eigenen Wagen */
 #ifdef DEMO_ECHT                            /* ... aber ohne Demo-Modus: ein gewoehnliches Rennen, in dem nur das Lenken vom Rechner kommt */
     gm[0x42C2BD] = 0xEB; gm[0x42D6FA] = gm[0x42D6FB] = 0x90;
 #else
     w32(0x40049D, 0x90FFCB83u);
 #endif
+#endif
+#ifdef VORAB_PRUEF
+    memcpy(gm + 0x40F971, "\x0F\x0B\x0D\x90\x90\x90\x90", 7);
+#endif
+#ifdef KURZRENNEN                           /* Pruefbau: Der eigene Wagen gewinnt jeden Lauf (Haken 12 vor der Auswertung), sonst schiede er beim Probefahren aus */
+    gm[0x405F7D] = 0x0F; gm[0x405F7E] = 0x0B; gm[0x405F7F] = 12; gm[0x405F80] = gm[0x405F81] = 0x90;
+    memcpy(gm + 0x400513, "\x0F\x0B\x0C\xEB\x1E", 5);
 #endif
     /* Vor dem Vorspann misst das Spiel fuenf Sekunden lang mit TEST25.UBB, ob es 25 Bilder je Sekunde schafft, sonst nimmt es die Fassung mit 12. Es schafft sie; laenger als
      * 9 Schritte (45 ms) braucht ein Bild nur, solange der Code noch uebersetzt wird. Darum mehr Zeit lassen und nach dem ersten Bild aufhoeren */
@@ -90,11 +99,19 @@ void haken(int nr){
 #endif
         pal_folgt = 0; return; }      /* Palette setzen */
     case 11: vesa_ganz(r[SI]); cpu.iff = 1; bild_neu = bild_seite = 1; pal_folgt = 0; hw_warten(); return;      /* fertiges Menuebild (640 x 480) in den Bildspeicher: am Stueck statt durch das Fenster der Grafikkarte */
+#ifdef KURZRENNEN
+    case 12: { u32 b = D(0x4D1DC0), p = r32(b); plat_log("ZIEL Platz %u\n", (unsigned)p + 1); for (u32 i = 1; i < 8; i++) if (r32(b + 4 * i) < p) w32(b + 4 * i, r32(b + 4 * i) + 1); w32(b, r[AX] = 0); w32(D(0x4D2188), 0); w32(D(0x4D2140), 0); return; }
+#endif
+#ifdef VORAB_PRUEF                          /* Pruefbau: Das Spiel hat das Bild eben selbst entpackt; der Vorrat muss dasselbe enthalten */
+    case 13: { cpu.ip = r32(D(0x52D668)) ? 0x40F97A : 0x40F984; if (!vorab_gehalten) return; static u32 n, f; u32 g = r32(D(0x494FF8)), gr = bild_h == 200 ? 172 * 320 : 350 * 320, m = 0;
+        for (u32 i = 0; i < gr; i++) m += gm[g + i] != gm[vorab_gehalten + i]; if (m) f++, plat_log("VORAB anders: %u Byte, Film %u, Schatten %d\n", (unsigned)m, (unsigned)r32(D(0x4781BD)), vorab_stand());
+        w32(D(0x494FF8), vorab_gehalten); vorab_gehalten = 0; if (!(++n % 100)) plat_log("VORAB %u Bilder verglichen, %u Abweichungen\n", (unsigned)n, (unsigned)f); return; }
+#endif
+    case 14: w32(D(0x4A38C0), r[BX]); if (!r[BX] && !r32(D(0x4A38BC))) w32(D(0x4A38BC), 8); return;      /* Zwei Wagen stehen genau ineinander: Mit dem Schritt 0 schoebe das Spiel sie ewig auseinander */
     case 7: r[AX] = r32(D(0x52D644)); bild_tauschen(); return;
     case 10: { u32 z;
 #ifdef VORAB_PRUEF                          /* Pruefbau: Das Spiel entpackt trotzdem selbst, beim naechsten Bild wird verglichen */
         if (vorab_laeuft()) { vorab_eilig = 1; cpu.ip = 0x40F95B; hw_warten(); return; }      /* der Entpacker aendert eigene Befehle: nie zwei Bilder zugleich */
-        if (vorab_gehalten) { static u32 n, f; u32 g = r32(D(0x494FF4)), gr = bild_h == 200 ? 172 * 320 : 350 * 320; if (memcmp(gm + g, gm + vorab_gehalten, gr)) { f++; u32 m = 0, von = 0, bis = 0; for (u32 i = 0; i < gr; i++) if (gm[g + i] != gm[vorab_gehalten + i]) { if (!m++) von = i; bis = i; } plat_log("VORAB anders: %u Byte, Zeile %u,%u bis %u,%u; Puffer %x, Vorrat %x, Film %u, Schatten %d\n", (unsigned)m, (unsigned)von / 320, (unsigned)von % 320, (unsigned)bis / 320, (unsigned)bis % 320, (unsigned)g, (unsigned)vorab_gehalten, (unsigned)r32(D(0x4781BD)), vorab_stand()); } w32(D(0x494FF4), vorab_gehalten); vorab_gehalten = 0; if (!(++n % 100)) plat_log("VORAB %u Bilder verglichen, %u Abweichungen\n", (unsigned)n, (unsigned)f); }
 #endif
 #ifdef FILMLOG
         { static u32 vor; u32 b = r32(D(0x4781BD)); if (b != vor + 1) plat_log("FILM %u -> %u, frei %d, Vorrat %d, Stelle %x\n", (unsigned)vor, (unsigned)b, !r32(D(0x4A37BC)), vorab_stand(), (unsigned)cd_stelle); vor = b; }

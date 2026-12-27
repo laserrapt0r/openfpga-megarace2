@@ -31,6 +31,7 @@
 int  le_laden(const u8 *b, u32 n);                  /* 0 = gut */
 extern u8 code_zeiger[];
 void dos_start(const char *args);
+void dos_lage(void);                                                   /* Pruefbau -DKURZRENNEN */
 u32  dos_basis(u32 sel);
 int  dos_vektor(int n, u16 *sel, u32 *off);         /* 1 = Programm hat diese Unterbrechung uebernommen */
 void dos_int(int n);

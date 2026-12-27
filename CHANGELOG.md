@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.20 – 2026-12-27
+
+- Fixed a permanently black screen when loading a race: a read command that gets lost on the way to the SD card is now
+  noticed and repeated
+- Error messages are always visible, even after the game has faded to black
+- Smoother races when driving slowly or turning round: the still pictures the game shows there are unpacked ahead of time
+- Fixed a freeze in the game itself that occurred when two cars crashed at almost exactly the same spot
+- Faster picture copying in the races and in the load/save screen
+
 ## 0.2.19 – 2026-12-27
 
 - Core description and button names shortened to the lengths the Pocket allows

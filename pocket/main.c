@@ -10,12 +10,15 @@
 #include <stdlib.h>
 #include <stdarg.h>
 #include <unistd.h>
-#define VERSION "0.2.19"
+#define VERSION "0.2.20"
 static u8 gast[GAST_ALLES] __attribute__((aligned(4096))), bildspeicher[VRAM_GROSS] __attribute__((aligned(64)));
 #ifdef FEST
 u32 plat_us(void);
 #else
-u32 plat_us(void){ return of_time_us(); }
+#ifndef UHR_AB                               /* Pruefbau: Uhr mit Vorsprung, um den Ueberlauf nach 71,6 Minuten zu pruefen */
+#define UHR_AB 0u
+#endif
+u32 plat_us(void){ return of_time_us() + UHR_AB; }
 #endif
 /* ---- Strom sparen: Wartet das Spiel nur auf den naechsten Takt, schlaeft der Prozessor (wfi), bis ihn der Zeitgeber nach einer Millisekunde weckt.
  * Der Zeitgeber laeuft nur, solange geschlafen wird, und nie, waehrend nebenher von der Karte gelesen wird: Ist er an, kopiert das OS fertig Gelesenes erst
@@ -51,7 +54,10 @@ void plat_log(const char *f, ...){
     (void)f;
 #endif
 }
-static void halt(const char *t){ of_video_set_display_mode(OF_DISPLAY_TERMINAL); printf("\033[2J\033[H\n%s\n", t); fflush(stdout); for (;;) usleep(100000); }
+void gpu_palette(const unsigned *pal);
+/* Die Textanzeige benutzt dieselbe Palette wie das Spiel. Hat es gerade auf Schwarz geblendet, waere die Meldung unsichtbar */
+static void halt(const char *t){ static const unsigned F[16] = { 0, 0x0000AA, 0x00AA00, 0x00AAAA, 0xAA0000, 0xAA00AA, 0xAA5500, 0xAAAAAA, 0x555555, 0x5555FF, 0x55FF55, 0x55FFFF, 0xFF5555, 0xFF55FF, 0xFFFF55, 0xFFFFFF }; static unsigned p[256];
+    for (int i = 0; i < 256; i++) p[i] = F[i < 16 ? i : 15]; of_video_set_display_mode(OF_DISPLAY_TERMINAL); gpu_palette(p); printf("\033[2J\033[H\n%s\n", t); fflush(stdout); for (;;) usleep(100000); }
 void plat_ende(int c){ static char t[200]; snprintf(t, sizeof t, "  MegaRace II core " VERSION " - the emulator stopped (%d) at %x.\n\n  Please quit the core and start it again.", c, (unsigned)cpu.ip); halt(t); }
 
 /* ---- Ton: Die Hardware spielt mit der Abtastrate des Spiels (22050 Hz) und rechnet selbst auf 48 kHz um; hier entstehen nur Paare zu 16 Bit */
@@ -101,11 +107,11 @@ static const struct { u32 b; int t; } kr[] = { { OF_BTN_LEFT, T_LINKS }, { OF_BT
     km[] = { { OF_BTN_B, T_ESC }, { OF_BTN_START, T_ESC }, { OF_BTN_SELECT, T_RET } };
 #ifdef KNOEPFE                              /* Pruefbau: Knoepfe aus tasten.txt (ms:Maske,...) statt vom Geraet */
 #define of_input_state(i, s) ((s)->buttons = knoepfe())
-static u32 knoepfe(void){ static char b[4000]; static const char *t; static u32 k; if (!t) { FILE *f = fopen("tasten.txt", "rb"); if (f) { b[fread(b, 1, sizeof b - 1, f)] = 0; fclose(f); } t = b; }
-    while (*t && (u32)atoi(t) <= plat_us() / 1000) { const char *q = strchr(t, ':'); if (!q) break; k = (u32)strtoul(q + 1, (char **)&q, 0); t = *q == ',' ? q + 1 : ""; } return k; }
+static u32 knoepfe(void){ static char b[16000]; static const char *t; static u32 k; if (!t) { FILE *f = fopen("tasten.txt", "rb"); if (f) { b[fread(b, 1, sizeof b - 1, f)] = 0; fclose(f); } t = b; }
+    while (*t && (u32)atoi(t) <= of_time_us() / 1000) { const char *q = strchr(t, ':'); if (!q) break; k = (u32)strtoul(q + 1, (char **)&q, 0); t = *q == ',' ? q + 1 : ""; } return k; }
 /* Zeiger an feste Stellen setzen: maus.txt (ms:x:y,...) */
-static void zeiger_fest(void){ static char b[2000]; static const char *t; if (!t) { FILE *f = fopen("maus.txt", "rb"); if (f) { b[fread(b, 1, sizeof b - 1, f)] = 0; fclose(f); } t = b; }
-    while (*t && (u32)atoi(t) <= plat_us() / 1000) { int z, x, y; if (sscanf(t, "%d:%d:%d", &z, &x, &y) == 3) { maus_dx = x - (int)r32(D(0x485AD8)); maus_dy = y - (int)r32(D(0x485ADC)); } t = strchr(t, ','); t = t ? t + 1 : ""; } }
+static void zeiger_fest(void){ static char b[16000]; static const char *t; if (!t) { FILE *f = fopen("maus.txt", "rb"); if (f) { b[fread(b, 1, sizeof b - 1, f)] = 0; fclose(f); } t = b; }
+    while (*t && (u32)atoi(t) <= of_time_us() / 1000) { int z, x, y; if (sscanf(t, "%d:%d:%d", &z, &x, &y) == 3) { maus_dx = x - (int)r32(D(0x485AD8)); maus_dy = y - (int)r32(D(0x485ADC)); } t = strchr(t, ','); t = t ? t + 1 : ""; } }
 #endif
 static void eingabe(void){
     static u8 an[0x180]; u8 soll[0x180]; static u32 vor; u32 t = plat_us(), d = t - vor; if (d < 8000) return; vor = t; if (d > 50000) d = 50000;
@@ -167,7 +173,7 @@ int main(void){
     sichern_laden(); platte_vorgabe(); of_file_set_idle_hook(beim_lesen);
     of_video_mode_t m = { .width = 640, .height = 480, .stride = 640, .color_mode = OF_VIDEO_MODE_8BIT }; of_video_init(); of_video_set_mode(&m); of_video_set_display_mode(OF_DISPLAY_FRAMEBUFFER);
     for (;;) {
-        u32 n; memset(gast, 0, GAST); u8 *b = platte_holen("M.EXE", &n); if (!b || le_laden(b, n) || spiel_vorbereiten(b, n)) halt("  M.EXE is a different version.\n\n  Needed: GOG version 1.01 in English, French or German."); free(b); dos_start(dos_code == 100 ? "GAME" : ""); hw_init(); jit_start();
+        u32 n; memset(gast, 0, GAST); u8 *b = platte_holen("M.EXE", &n); if (!b) halt("  M.EXE could not be read from the SD card.\n\n  Please quit the core and start it again."); if (le_laden(b, n) || spiel_vorbereiten(b, n)) halt("  M.EXE is a different version.\n\n  Needed: GOG version 1.01 in English, French or German."); free(b); dos_start(dos_code == 100 ? "GAME" : ""); hw_init(); jit_start();
         u32 tb = 0; int gezeigt = -1;
         while (!dos_ende) {
 #ifdef DEMO_LAUF                            /* Pruefbau: immer dieser Lauf, 0 und 1 mit Waffen, 2 ohne und mit vier Wagen */
@@ -175,6 +181,15 @@ int main(void){
 #ifdef DEMO_ECHT
             if (bild_modus == 0x13) w32(D(0x49D080), 40000);      /* der eigene Wagen bleibt heil */
 #endif
+#endif
+#ifdef KURZRENNEN                           /* Pruefbau (mit -DDEMO -DDEMO_ECHT): jedes Rennen geht nur ueber so viele Runden und wird gewonnen, damit die drei Laeufe einer Strecke schnell aufeinander folgen */
+            if (bild_modus == 0x13) { if (KURZRENNEN) w32(D(0x4A3914), KURZRENNEN); w32(D(0x49D080), 40000); w32(D(0x4D2188), 0);
+#ifdef RENNZEIT                             /* ... und endet nach so vielen Millisekunden auf dem gewoehnlichen Weg */
+                static u32 rs, rl = 99, rn; rn = r32(D(0x4D1BC4)) | r32(D(0x4D1BC8)) << 8; if (rn != rl) rl = rn, rs = 0; if (r32(D(0x4A3914)) && cpu.ip - 0x412149 < 8) { if (!rs) rs = plat_us() | 1; else if (plat_us() - rs > RENNZEIT * 1000u) w32(D(0x4A3918), ~0u); }
+#endif
+                }
+            { static u32 l = 99; u32 n = r32(D(0x4D1BC4)) | r32(D(0x4D1BC8)) << 8; if (n != l) { l = n; plat_log("[%u ms] LAUF %u, STRECKE %u\n", (unsigned)(plat_us() / 1000), (unsigned)(n & 255), (unsigned)(n >> 8)); dos_lage(); }
+              static u32 md; if (bild_modus != md) { md = bild_modus; plat_log("[%u ms] MODUS %x\n", (unsigned)(plat_us() / 1000), (unsigned)md); dos_lage(); } }
 #endif
 #ifdef FEST
             if (fest()) continue;

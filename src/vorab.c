@@ -9,7 +9,9 @@
  * Bleibt der Wagen haengen, setzt ihn das Spiel um einige Bilder zurueck. Der Film kommt dann gleich wieder an der Kette vorbei: Sie wird beiseite gelegt und an die
  * neue angehaengt, sobald diese dort anlangt.
  * Faehrt das Rennen schneller, als der Entpacker nachkommt, ist der Vorrat irgendwann leer. Dann traefe jeder Sprung im Film (Weiche, Ziellinie) das Spiel ungeschuetzt: zwei Bilder entpacken,
- * dazu eine neue Stelle auf der Karte. Darum liegen zu jedem Sprungziel der Strecke die ersten Z_L Bilder dauernd bereit (Ketten ab K[2]) */
+ * dazu eine neue Stelle auf der Karte. Darum liegen zu jedem Sprungziel der Strecke die ersten Z_L Bilder dauernd bereit (Ketten ab K[2]).
+ * Faehrt der Wagen langsam oder hat er sich gedreht, zeigt das Spiel statt des laufenden Films einzelne Standbilder: Zu jedem Bild der Strecke nennt die Tabelle bei 0x08 eines nach vorn und
+ * bei 0x0A eines nach hinten, etwa alle 16 Bilder wechseln sie. Die um die Stelle des Wagens herum liegen als mitwandernde Ziele (WENDE) bereit */
 #include <string.h>
 #include <stddef.h>
 #include "dos.h"
@@ -23,9 +25,14 @@ struct kette { u8 i[VOR_N]; int kopf, zahl, gut; struct ort o; };
 #ifndef N_ZIEL
 #define N_ZIEL 12                           /* Sprungziele */
 #endif
+#ifndef WENDE
+#define WENDE 6                             /* dazu mitwandernde */
+#endif
+#define Z_W 2                               /* Bilder je mitwanderndem Ziel */
 #define Z_L 4
+#define Z_WENDE_AB 16                       /* erst so viele Bilder in der Hauptkette, dann mitwandernde Ziele */
 #define Z_AB 6                              /* erst so viele Bilder in der Hauptkette, dann fehlende Sprungziele */
-static struct eintrag e[VOR_N]; static u8 e_da[VOR_N]; static struct kette K[2 + N_ZIEL]; static u32 ziel[2 + N_ZIEL]; static int n_ziel;      /* ziel: Bildnummer + 1 */
+static struct eintrag e[VOR_N]; static u8 e_da[VOR_N]; static struct kette K[2 + N_ZIEL + WENDE]; static u32 ziel[2 + N_ZIEL + WENDE]; static int n_ziel, n_fest;      /* ziel: Bildnummer + 1 */
 #define N_WEICHEN 8
 static struct weiche { struct ort o; u32 ziel, serie; } wl[N_WEICHEN]; static int n_wl; static u32 serie;      /* offene Weichen der Hauptkette; serie: Nummer ihres ersten Eintrags */
 static struct { struct kette k, neben; struct weiche wl[N_WEICHEN]; int n_wl; u32 serie; } rest;      /* beiseite gelegt nach einem Ruecksprung */
@@ -36,21 +43,22 @@ static u32 puffer(int i){ return i == 0 ? D(0x4E6FD0) : i == 1 ? PUFFER : i == 2
 /* Bloecke liegen in Seiten zu 2 KB, gesucht wird reihum */
 #define SEITE 2048u
 #define N_SEITEN (VOR_BLOECKE / SEITE)
-static u8 seite[N_SEITEN]; static u32 s_ab;
-static int platz(int n){ u32 a = s_ab; int l = 0; for (u32 k = 0; k < N_SEITEN + VOR_BL / SEITE; k++, a++) { if (a >= N_SEITEN) a = 0, l = 0; if (seite[a]) { l = 0; continue; } if (++l == n) { s_ab = a + 1; memset(seite + a + 1 - n, 1, (size_t)n); return (int)a + 1 - n; } } return -1; }
-static void loeschen(int i){ if (!e_da[i]) return; e_da[i] = 0; belegt[e[i].p] = 0; memset(seite + e[i].b, 0, (size_t)e[i].n); }
+static u8 seite[N_SEITEN]; static u32 s_ab; static int zu_voll;      /* zu_voll: so viele Seiten am Stueck fehlten zuletzt; gilt, bis wieder etwas frei wird */
+static void seiten_frei(int ab, int n){ memset(seite + ab, 0, (size_t)n); zu_voll = 0; }
+static int platz(int n){ u32 a = s_ab; int l = 0; for (u32 k = 0; k < N_SEITEN + VOR_BL / SEITE; k++, a++) { if (a >= N_SEITEN) a = 0, l = 0; if (seite[a]) { l = 0; continue; } if (++l == n) { s_ab = a + 1; memset(seite + a + 1 - n, 1, (size_t)n); return (int)a + 1 - n; } } zu_voll = n; return -1; }
+static void loeschen(int i){ if (!e_da[i]) return; e_da[i] = 0; belegt[e[i].p] = 0; seiten_frei(e[i].b, e[i].n); }
 /* Bloecke der zuletzt gezeigten Bilder bleiben liegen, solange Platz ist: Setzt das Spiel den Wagen zurueck, muss es sie nicht noch einmal von der Karte holen */
 #define N_ALT 24
 static struct { int b, n; u32 a, ab, ende; } alt_b[N_ALT]; static u32 alt_z;
-static void alt_weg(int i){ if (alt_b[i].n) memset(seite + alt_b[i].b, 0, (size_t)alt_b[i].n); alt_b[i].n = 0; }
+static void alt_weg(int i){ if (alt_b[i].n) seiten_frei(alt_b[i].b, alt_b[i].n); alt_b[i].n = 0; }
 static void alt_leeren(void){ for (int i = 0; i < N_ALT; i++) alt_weg(i); }
-static int platz_da(int n){ int s = platz(n); for (u32 j = 0; s < 0 && j < N_ALT; j++) { int i = (int)((alt_z + j) % N_ALT); if (alt_b[i].n) alt_weg(i), s = platz(n); } return s; }
+static int platz_da(int n){ if (zu_voll && n >= zu_voll) return -1; int s = platz(n); for (u32 j = 0; s < 0 && j < N_ALT; j++) { int i = (int)((alt_z + j) % N_ALT); if (alt_b[i].n) alt_weg(i), s = platz(n); } return s; }
 static const u8 *alt_block(u32 ab){ for (int i = 0; i < N_ALT; i++) if (alt_b[i].n && alt_b[i].ab == ab) return gm + alt_b[i].a; return 0; }
 static void aufheben(int i){ struct eintrag *x = &e[i]; int k = (int)(alt_z++ % N_ALT); alt_weg(k); alt_b[k].b = x->b; alt_b[k].n = x->n; alt_b[k].a = x->a; alt_b[k].ab = x->ab; alt_b[k].ende = x->ende; e_da[i] = 0; belegt[x->p] = 0; }
 static struct eintrag *an(struct kette *k, int j){ return &e[k->i[(k->kopf + j) % VOR_N]]; }
 static void kette_weg(struct kette *k){ for (int j = 0; j < k->zahl; j++) loeschen(k->i[(k->kopf + j) % VOR_N]); k->zahl = k->kopf = k->gut = 0; if (laeuft && k == &K[l_k]) weg = 1; }
 static void leeren(void){ kette_weg(&K[0]); kette_weg(&K[1]); n_wl = 0; }
-static void ziele_weg(void){ for (int w = 2; w < 2 + n_ziel; w++) kette_weg(&K[w]); n_ziel = 0; }
+static void ziele_weg(void){ for (int w = 2; w < 2 + n_ziel; w++) kette_weg(&K[w]); n_ziel = n_fest = 0; }
 #ifdef FALSCH_LOG
 #define RLOG(t) plat_log("REST " t " %u ms: Zahl %d/%d, Abstand %d, Kette %d, f %u\n", (unsigned)(plat_us() / 1000), rest.k.zahl, K[0].zahl, rest.k.zahl ? (int)(an(&rest.k, 0)->ende - cd_stelle) : 0, rest.k.zahl ? (int)(an(&rest.k, 0)->ab - K[0].o.ab) : 0, (unsigned)r32(D(0x47804E)))
 #else
@@ -91,8 +99,21 @@ int vorab_liefern(u32 ab, void *z, u32 n){
     for (int w = 2; w < 2 + n_ziel; w++) if (K[w].zahl && aus(an(&K[w], 0), ab, z, n)) return 1;
     for (int i = 0; i < N_ALT; i++) if (alt_b[i].n && ab >= alt_b[i].ab && ab + n <= alt_b[i].ende) { memcpy(z, gm + alt_b[i].a + (ab - alt_b[i].ab), n); return 1; }
     return (K[0].zahl && aus(an(&K[0], 0), ab, z, n)) || (K[1].zahl && aus(an(&K[1], 0), ab, z, n)) || (laeuft && aus(&e[l_i], ab, z, n)); }
-static int voll(int w){ return w < 2 ? 0 : K[w].zahl >= Z_L || !K[w].gut; }
-static int ziele_platz(void){ int n = 0; for (int w = 2; w < 2 + n_ziel; w++) n += K[w].gut || K[w].zahl ? Z_L : 0; return n; }
+static int ziel_laenge(int w){ return w < 2 + n_fest ? Z_L : Z_W; }
+static int voll(int w){ return w < 2 ? 0 : K[w].zahl >= ziel_laenge(w) || !K[w].gut; }
+static int ziele_platz(void){ int n = 0; for (int w = 2; w < 2 + n_ziel; w++) n += K[w].gut || K[w].zahl ? ziel_laenge(w) : 0; return n; }
+/* mitwandernde Ziele nachfuehren: Standbilder nach vorn und hinten, hier und eine halbe Standbildweite weiter in beiden Richtungen */
+static void wende(void){
+#if WENDE
+    static u32 vor = ~0u; u32 p = r32(D(0x4A3704)); if (!n_fest || p > 4000 || (p == vor && n_ziel > n_fest)) return; vor = p;
+    u32 w[6], a = p, b = p; int n = 0; for (int i = 0; i < 10; i++) { a = tab(a, 0x5C); b = tab(b, 0x58); if (a > 4000) a = p; if (b > 4000) b = p; }
+    u32 v = p; for (int i = 0; i < 4 && !weiche_bei(v); i++) { v = tab(v, 0x5C); if (v > 4000) v = p; }
+    u32 t[6] = { tab(p, 8) >> 16, tab(v, 8) & 0xFFFF, tab(a, 8) >> 16, tab(a, 8) & 0xFFFF, tab(b, 8) >> 16, tab(b, 8) & 0xFFFF };
+    for (int i = 0; i < 6 && n < WENDE; i++) { int da = t[i] > 4000; for (int j = 0; j < n; j++) da |= w[j] == t[i]; if (!da) w[n++] = t[i]; }
+    for (int j = 0; j < n; j++) { int s = ziel_kette(w[j]); if (s) continue; s = 0; if (n_ziel < n_fest + WENDE) s = 2 + n_ziel++; else for (int k = 2 + n_fest; k < 2 + n_ziel && !s; k++) { int noch = 0; for (int i = 0; i < n; i++) noch |= ziel[k] == w[i] + 1; if (!noch) s = k; }
+        if (!s) break; kette_weg(&K[s]); K[s].zahl = K[s].kopf = 0; K[s].gut = 1; K[s].o = K[0].o; ziel[s] = w[j] + 1; }
+#endif
+}
 /* naechsten Block an Kette w anhaengen; 1 = angefangen, 0 = jetzt nicht */
 static int beginnen(int w){
     if (geliehen && !platte_raeumen()) return 0;
@@ -108,7 +129,7 @@ static int beginnen(int w){
     if (o.ab < cd_a || o.ab + 12 > cd_e) goto ende; const u8 *hier = alt_block(o.ab); if (hier) memcpy(kpf, hier, 12); else { if (!roh_bereit(o.ab, 12)) return 0; if (!roh_lesen(ABBILD, o.ab, kpf, 12)) goto ende; } l = kpf[0] & 0xFFFFFF; if (l < 16 || l > VOR_BL || o.ab + l > cd_e || (kpf[2] & 0xFFFF) != 0x5649) goto ende; if (!hier && !roh_bereit(o.ab, l)) return 0;
     if (w > 1 && !k->zahl && !(kpf[0] >> 31)) goto ende;      /* haengt vom vorigen Bild ab: nicht im Voraus moeglich */
     int ns = (int)((l + SEITE - 1) / SEITE), s = platz_da(ns); if (s < 0) return 0; struct eintrag *x = &e[i]; x->a = VOR_BLOCK + (u32)s * SEITE; if (hier) memmove(gm + x->a, hier, l); else memcpy(gm + x->a, kpf, 12);
-    if (!hier && !roh_lesen(ABBILD, o.ab + 12, gm + x->a + 12, l - 12)) { memset(seite + s, 0, (size_t)ns); goto ende; }
+    if (!hier && !roh_lesen(ABBILD, o.ab + 12, gm + x->a + 12, l - 12)) { seiten_frei(s, ns); goto ende; }
     if (teilt && n_wl < N_WEICHEN) { wl[n_wl].o = vor; wl[n_wl].ziel = ziel2; wl[n_wl++].serie = serie + (u32)k->zahl; }
 #ifdef RAND_PRUEF                           /* Pruefbau: Beschreibt jemand die Puffer ab diesem Byte (128000: hinter dem Bild)? */
     { static u8 da[P_N]; static u32 n, f; u32 m = 0, von = 0, bis = 0; if (p > 2) { for (u32 i = RAND_PRUEF; i < VOR_ABSTAND; i += 4) { if (da[p] && r32(z + i) != 0xA5C3965Au) { if (!m++) von = i; bis = i; } w32(z + i, 0xA5C3965Au); } da[p] = 1; if (m) f++, plat_log("RAND beschrieben: %u Worte, %u bis %u\n", (unsigned)m, (unsigned)von, (unsigned)bis); if (!(++n % 100)) plat_log("RAND %u geprueft, %u beschrieben\n", (unsigned)n, (unsigned)f); } }
@@ -147,7 +168,8 @@ static int anfangen(void){
     if (rest.k.zahl && K[0].gut && K[0].o.ab == an(&rest.k, 0)->ab && K[0].zahl + rest.k.zahl < VOR_N) { if (probe(K[0].o.puffer) == an(&rest.k, 0)->sq) anhaengen(); else rest_weg(); }
     if (n_wl && !K[1].gut && !K[1].zahl) { int j = (int)(wl[0].serie - serie); if (j > 0 || wl[0].o.puffer == r32(D(0x494FF8))) K[1].o = wl[0].o, K[1].gut = 1; }
     int neben = n_wl && K[1].gut && K[1].zahl < VOR_NEBEN; if (neben && K[1].zahl < VOR_SOCKEL && K[1].zahl < K[0].zahl - (int)(wl[0].serie - serie) - VOR_ERST && beginnen(1)) return 1;
-    if (K[0].gut && K[0].zahl < Z_AB && beginnen(0)) return 1; if (!n_ziel && K[0].zahl >= Z_AB) ziele_suchen(K[0].o.c); if (K[0].zahl >= Z_AB) for (int w = 2; w < 2 + n_ziel; w++) if (!voll(w) && beginnen(w)) return 1;
+    int steht = !r32(D(0x4A37BC)); if (steht) { wende(); for (int w = 2 + n_fest; w < 2 + n_ziel; w++) if (!voll(w) && beginnen(w)) return 1; }      /* langsame Fahrt: Standbilder zuerst */
+    if (K[0].gut && K[0].zahl < Z_AB && beginnen(0)) return 1; if (!n_ziel && K[0].zahl >= Z_AB) { ziele_suchen(K[0].o.c); n_fest = n_ziel; } if (K[0].zahl >= Z_WENDE_AB) wende(); if (K[0].zahl >= Z_AB) for (int w = 2; w < 2 + (K[0].zahl >= Z_WENDE_AB ? n_ziel : n_fest); w++) if (!voll(w) && beginnen(w)) return 1;
     if (K[0].gut && K[0].zahl < VOR_N - 1 - ziele_platz() - (n_wl ? VOR_NEBEN - K[1].zahl : 0) && beginnen(0)) return 1; return neben && beginnen(1); }
 #ifndef VOR_STUECK
 #define VOR_STUECK 1000
@@ -163,7 +185,17 @@ int vorab_schritt(int eilig){
 void vorab_fertig(void){ while (laeuft) vorab_schritt(1); vorab_eilig = 0; }
 /* der Karte voraus sein: hinter der Kette, sonst hinter der letzten Stelle, an der das Spiel gelesen hat (nur in grossen Dateien, also Filmen) */
 void vorab_pumpen(void){ if (K[0].gut) roh_voraus(K[0].o.ab, cd_e); else if (cd_ende - cd_anfang > 2000000) roh_voraus(cd_stelle, cd_ende); }
-void vorab_vergessen(void){ leeren(); rest_weg(); ziele_weg(); alt_leeren(); }
+/* Neuer Bildmodus, also Ende des Rennens oder des Programms: Ein angefangenes Bild wird aufgegeben. Bis zum naechsten Rennen kann das Spiel neu geladen sein und mit ihm der Code des
+ * Entpackers, der sich selbst aendert; fortgesetzt liefe er womoeglich nie zu Ende. Von vorn begonnen richtet er sich selbst neu ein */
+void vorab_vergessen(void){
+#ifdef PROTOKOLL
+    if (laeuft) plat_log("Angefangenes Bild aufgegeben\n");
+#endif
+    leeren(); rest_weg(); ziele_weg(); alt_leeren(); 
+#ifndef ALT_PROBE
+    if (laeuft) { loeschen(l_i); laeuft = weg = 0; } vorab_eilig = 0;
+#endif
+    }
 static int passt(const struct eintrag *x){ return x->ende == cd_stelle && x->quelle == r32(D(0x494FF4)) && probe(x->quelle) == x->sq && probe(puffer(x->p)) == x->sz; }
 /* Etwa jedes 16. Bild des Films steht fuer sich, haengt also nicht vom vorigen ab. Dorthin springt das Spiel, wenn der Wagen haengenbleibt oder versetzt wird.
  * Liegt es weiter hinten in der Kette, geht es dort weiter */

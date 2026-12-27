@@ -11,7 +11,7 @@ Der Core führt das **unveränderte Originalprogramm** von der SD-Karte aus: Er 
 läuft, und beantwortet dessen Aufrufe an DOS, BIOS, VGA, Maus und Soundkarte. **Weder dieses Repository noch die
 Veröffentlichungen enthalten Spieldaten** – man braucht eine eigene Kopie des Spiels.
 
-> **Stand:** Version 0.2.19, spielbar auf dem Analogue Pocket. Vorspann, Menüs, Videos, Rennen auf allen sechs Strecken und
+> **Stand:** Version 0.2.20, spielbar auf dem Analogue Pocket. Vorspann, Menüs, Videos, Rennen auf allen sechs Strecken und
 > Spielstände funktionieren. Eine ganze Meisterschaft wurde noch nicht durchgespielt.
 
 ## Installation
@@ -104,7 +104,7 @@ Nötig sind Docker, Git, eine Shell und Python 3. Im Hauptverzeichnis des Reposi
 ```sh
 tools/setup.sh                      # einmalig: holt das openfpgaOS-SDK, baut das Compiler-Image
 tools/pocket.sh                     # build/megarace2.elf
-python3 -I tools/paket.py           # dist/megarace2-pocket-v0.2.19.zip
+python3 -I tools/paket.py           # dist/megarace2-pocket-v0.2.20.zip
 tools/deploy.sh <SD-Karte> <Spielordner>   # kopiert Paket und eigene Spieldateien auf die Karte
 ```
 
