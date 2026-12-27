@@ -52,13 +52,13 @@ def main():
     assert [s["id"] for s in slots].index(10) == 9
     bild, icon = bilder(); K = "Cores/%s/" % KERN; C = "Assets/%s/common/" % PLATT; d = {}
     M = {"magic": "APF_VER_1"}
-    d[K + "core.json"] = j({"core": dict(M, metadata={"platform_ids": [PLATT], "shortname": KURZ, "description": "MegaRace II (DOS, 1996) on openfpgaOS. Bring your own game files.", "author": AUTOR, "url": URL, "version": version, "date_release": a.datum},
+    d[K + "core.json"] = j({"core": dict(M, metadata={"platform_ids": [PLATT], "shortname": KURZ, "description": "MegaRace II (DOS, 1996) on openfpgaOS. Bring your own files.", "author": AUTOR, "url": URL, "version": version, "date_release": a.datum},
         framework={"target_product": "Analogue Pocket", "version_required": "2.2", "sleep_supported": False, "dock": {"supported": True, "analog_output": False}, "hardware": {"link_port": True, "cartridge_adapter": 0}},
         cores=[{"name": RBF[:4], "id": 0, "filename": RBF, "chip32_vm": "loader.bin"}])})
     d[K + "data.json"] = j({"data": dict(M, data_slots=slots)})
     d[K + "audio.json"] = j({"audio": M}); d[K + "variants.json"] = j({"variants": dict(M, variant_list=[])}); d[K + "interact.json"] = j({"interact": dict(M, variables=[], messages=[])})
     d[K + "input.json"] = j({"input": dict(M, controllers=[{"type": "default", "mappings": [{"id": i, "name": n, "key": ("pad_trig_" if k in "lr" else "pad_btn_") + k} for i, (n, k) in enumerate(
-        (("Accelerate / Click / Yes", "a"), ("Brake / Back / No", "b"), ("Next front weapon", "x"), ("Next rear weapon", "y"), ("Fire backward", "l"), ("Fire forward", "r"), ("Pause / Back", "start"), ("Enter", "select")))]}])})
+        (("Accelerate / Yes", "a"), ("Brake / Back / No", "b"), ("Next front weapon", "x"), ("Next rear weapon", "y"), ("Fire backward", "l"), ("Fire forward", "r"), ("Pause / Back", "start"), ("Enter", "select")))]}])})
     # Reihenfolge der Skalierer-Plaetze gibt das OS vor (SDK-Vorlage)
     d[K + "video.json"] = j({"video": dict(M, scaler_modes=[{"width": w, "height": h, "aspect_w": x, "aspect_h": y, "rotation": 0, "mirror": 0} for w, h, x, y in
         ((320, 240, 4, 3), (320, 200, 4, 3), (320, 224, 10, 7), (320, 256, 5, 4), (320, 288, 10, 9), (400, 300, 4, 3), (256, 240, 4, 3), (640, 480, 4, 3))])})
@@ -79,6 +79,9 @@ def main():
         t += "\n\n==== %s ====\n\n%s" % (n, open(p, encoding="utf-8", errors="replace").read())
     t += "\n\n==== Cephes ====\n\nmegarace2.elf uses polynomial coefficients for sine, cosine and arctangent from the\nCephes Math Library by Stephen L. Moshier, https://www.netlib.org/cephes/\n"
     d[K + "LICENSE.txt"] = crlf(t)
+    # Obergrenzen des Pocket (Zeichen): Beschreibung 63, Kurzname und Autor 31, Knopfnamen 19
+    m = json.loads(d[K + "core.json"])["core"]["metadata"]; assert len(m["description"]) <= 63 and len(m["shortname"]) <= 31 and len(m["author"]) <= 31 and len(m["version"]) <= 31
+    for x in json.loads(d[K + "input.json"])["input"]["controllers"][0]["mappings"]: assert len(x["name"]) <= 19, x
     # Sperre: kein Spielinhalt im Paket
     for n in d: assert not n.lower().endswith((".exe", ".gog", ".zip", ".hlz", ".ubb", ".dig")), n
     sp = os.environ.get("SPIEL")

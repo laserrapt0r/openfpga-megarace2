@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.19 – 2026-12-27
+
+- Core description and button names shortened to the lengths the Pocket allows
+
 ## 0.2.18 – 2026-12-27
 
 - When the game asks a question, such as whether to overwrite a saved game, A now answers "Yes" and B "No". "Yes" used to be on Y
