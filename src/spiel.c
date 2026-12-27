@@ -116,5 +116,7 @@ void haken(int nr){
 int spiel_palette_folgt(void){ return r32(D(0x493DCC)) == 2; }
 
 /* Rueckfragen (Speicherplatz ersetzen, laufendes Rennen verwerfen) wollen den Anfangsbuchstaben von "Ja" in der Sprache des Spiels */
+int spiel_frage;
+void spiel_wartet(void){ u32 z = r32(cpu.r[SP] + 4); spiel_frage = cpu.ip == 0x437BD5 && (z == 0x431059 || z == 0x40AF37); }      /* Ruecksprungziel des Tastenlesens: die beiden Rueckfragefenster */
 int spiel_ja(void){ return taste_zu(gm[ja]); }
 int spiel_ruecklauf_egal(void){ return cpu.ip - 0x422210 < 6; }

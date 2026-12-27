@@ -53,6 +53,8 @@ void hw_taste(int scan, int an);                    /* 0x100 = E0-Vorsatz */
 int  bios_taste(int weg);
 int  taste_zu(int zeichen);
 int  spiel_ruecklauf_egal(void);   /* das Spiel wartet nur wegen der Palette auf den Ruecklauf; das erledigt hier die Bildausgabe */
+extern int spiel_frage;      /* Das Spiel zeigt eine Rueckfrage und wartet auf die Taste */
+void spiel_wartet(void);
 int  spiel_ja(void);              /* Taste, mit der das Spiel seine Rueckfragen bejaht (je nach Sprache) */
 void bios_int9(void);
 extern u8 dac[768]; extern int dac_neu, pal_folgt;       /* pal_folgt: zur eben umgeschalteten Seite kommt gleich noch eine Palette */

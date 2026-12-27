@@ -58,7 +58,7 @@ def main():
     d[K + "data.json"] = j({"data": dict(M, data_slots=slots)})
     d[K + "audio.json"] = j({"audio": M}); d[K + "variants.json"] = j({"variants": dict(M, variant_list=[])}); d[K + "interact.json"] = j({"interact": dict(M, variables=[], messages=[])})
     d[K + "input.json"] = j({"input": dict(M, controllers=[{"type": "default", "mappings": [{"id": i, "name": n, "key": ("pad_trig_" if k in "lr" else "pad_btn_") + k} for i, (n, k) in enumerate(
-        (("Accelerate / Click", "a"), ("Brake / Back", "b"), ("Next front weapon", "x"), ("Rear weapon / Yes", "y"), ("Fire backward", "l"), ("Fire forward", "r"), ("Pause / Back", "start"), ("Enter", "select")))]}])})
+        (("Accelerate / Click / Yes", "a"), ("Brake / Back / No", "b"), ("Next front weapon", "x"), ("Next rear weapon", "y"), ("Fire backward", "l"), ("Fire forward", "r"), ("Pause / Back", "start"), ("Enter", "select")))]}])})
     # Reihenfolge der Skalierer-Plaetze gibt das OS vor (SDK-Vorlage)
     d[K + "video.json"] = j({"video": dict(M, scaler_modes=[{"width": w, "height": h, "aspect_w": x, "aspect_h": y, "rotation": 0, "mirror": 0} for w, h, x, y in
         ((320, 240, 4, 3), (320, 200, 4, 3), (320, 224, 10, 7), (320, 256, 5, 4), (320, 288, 10, 9), (400, 300, 4, 3), (256, 240, 4, 3), (640, 480, 4, 3))])})

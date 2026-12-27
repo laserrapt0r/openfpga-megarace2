@@ -11,7 +11,7 @@ Der Core führt das **unveränderte Originalprogramm** von der SD-Karte aus: Er 
 läuft, und beantwortet dessen Aufrufe an DOS, BIOS, VGA, Maus und Soundkarte. **Weder dieses Repository noch die
 Veröffentlichungen enthalten Spieldaten** – man braucht eine eigene Kopie des Spiels.
 
-> **Stand:** Version 0.2.17, spielbar auf dem Analogue Pocket. Vorspann, Menüs, Videos, Rennen auf allen sechs Strecken und
+> **Stand:** Version 0.2.18, spielbar auf dem Analogue Pocket. Vorspann, Menüs, Videos, Rennen auf allen sechs Strecken und
 > Spielstände funktionieren. Eine ganze Meisterschaft wurde noch nicht durchgespielt.
 
 ## Installation
@@ -57,11 +57,11 @@ Veröffentlichungen enthalten Spieldaten** – man braucht eine eigene Kopie des
 | Knopf | Im Rennen | In den Menüs |
 |---|---|---|
 | Steuerkreuz, linker Stick | Lenken | Zeiger bewegen |
-| A | Gas | Klicken |
-| B | Bremse | Zurück |
+| A | Gas | Klicken; „Ja“ bei Rückfragen des Spiels |
+| B | Bremse | Zurück; „Nein“ bei Rückfragen des Spiels |
 | R / L | Nach vorn / hinten feuern | |
 | X | Nächste Frontwaffe | Rechtsklick |
-| Y | Nächste Heckwaffe | „Ja“ bei Ja/Nein-Fragen des Spiels |
+| Y | Nächste Heckwaffe | |
 | Start | Pausenleiste; Video überspringen | Zurück |
 | Select | Nach hinten feuern | Eingabetaste |
 
@@ -104,7 +104,7 @@ Nötig sind Docker, Git, eine Shell und Python 3. Im Hauptverzeichnis des Reposi
 ```sh
 tools/setup.sh                      # einmalig: holt das openfpgaOS-SDK, baut das Compiler-Image
 tools/pocket.sh                     # build/megarace2.elf
-python3 -I tools/paket.py           # dist/megarace2-pocket-v0.2.17.zip
+python3 -I tools/paket.py           # dist/megarace2-pocket-v0.2.18.zip
 tools/deploy.sh <SD-Karte> <Spielordner>   # kopiert Paket und eigene Spieldateien auf die Karte
 ```
 

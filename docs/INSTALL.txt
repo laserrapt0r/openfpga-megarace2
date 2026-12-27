@@ -32,10 +32,10 @@ sharper; you can change it in the game's setup screen.
 Controls
                Race                       Menus
   D-pad, stick steer                      move the pointer
-  A            accelerate                 click
-  B            brake                      back (Esc)
+  A            accelerate                 click, "Yes" to questions
+  B            brake                      back (Esc), "No" to questions
   R / L        fire forward / backward
-  X / Y        next front / rear weapon   Y: "Yes" (yes/no questions), X: right click
+  X / Y        next front / rear weapon   X: right click
   Start        pause bar, skip a video    back (Esc)
   Select       fire backward              Enter
   In the pause bar the D-pad moves the pointer and A clicks.

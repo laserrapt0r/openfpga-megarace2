@@ -155,7 +155,7 @@ Spieldateien. Das soll so bleiben, auch wenn es Tempo kostet.
   eine Taste an.
 - **Maus:** Das Spiel beachtet Mausknöpfe erst, wenn sich die Maus auf dem Bildschirm einmal bewegt hat. `eingabe` rückt den
   Zeiger darum beim Drücken einen Punkt hin und beim Loslassen zurück.
-- **Ja/Nein-Fragen:** Den Buchstaben für „Ja“ (J, Y, O) liest `spiel_ja` aus dem Programm (deutsche Fassung 0x474E77).
+- **Ja/Nein-Fragen:** Wartet das Spiel in einem seiner beiden Rückfragefenster auf eine Taste (`spiel_wartet`), schickt A den Buchstaben für „Ja“ statt eines Klicks; B schickt wie sonst Esc, das gilt als „Nein“. Den Buchstaben für „Ja“ (J, Y, O) liest `spiel_ja` aus dem Programm (deutsche Fassung 0x474E77).
 - **Sprachfassungen:** Die `M.EXE` der deutschen, englischen und französischen GOG-Fassung hat denselben Code mit denselben Adressen; anders sind nur zehn Bytes
   in Konstanten und die Lage der Daten. Oberhalb von 0x4800B0 liegen sie englisch 0x6A0, französisch 0x10 Byte tiefer als deutsch. Adressen im Quelltext
   sind die deutschen, `D()` rechnet um; `spiel_vorbereiten` erkennt die Fassung an Länge und Prüfsumme der Datei. Im Textbereich darunter gibt es

@@ -10,7 +10,7 @@
 #include <stdlib.h>
 #include <stdarg.h>
 #include <unistd.h>
-#define VERSION "0.2.17"
+#define VERSION "0.2.18"
 static u8 gast[GAST_ALLES] __attribute__((aligned(4096))), bildspeicher[VRAM_GROSS] __attribute__((aligned(64)));
 #ifdef FEST
 u32 plat_us(void);
@@ -111,12 +111,14 @@ static void eingabe(void){
     static u8 an[0x180]; u8 soll[0x180]; static u32 vor; u32 t = plat_us(), d = t - vor; if (d < 8000) return; vor = t; if (d > 50000) d = 50000;
     of_input_state_t s; memset(&s, 0, sizeof s); of_input_poll(); of_input_state(0, &s); u32 b = s.buttons; int menue = bild_modus != 0x13;
     int x = s.joy_lx, y = s.joy_ly; if (x < -12000) b |= OF_BTN_LEFT; if (x > 12000) b |= OF_BTN_RIGHT; if (menue) { if (y < -12000) b |= OF_BTN_UP; if (y > 12000) b |= OF_BTN_DOWN; } if (s.trigger_r > 12000) b |= OF_BTN_A; if (s.trigger_l > 12000) b |= OF_BTN_B;
-    static u32 vb = ~0u; static int vm; if (b != vb || menue != vm) { vb = b; vm = menue; memset(soll, 0, sizeof soll);
-    if (menue) for (unsigned i = 0; i < sizeof km / sizeof *km; i++) { if (b & km[i].b) soll[km[i].t] = 1; if (i == 0 && b & OF_BTN_Y) soll[spiel_ja()] = 1; } else for (unsigned i = 0; i < sizeof kr / sizeof *kr; i++) if (b & kr[i].b) soll[kr[i].t] = 1;
+    static u32 vb = ~0u; static int vm, ja; if (!(b & OF_BTN_A)) ja = 0; else if (spiel_frage && !(vb & OF_BTN_A)) ja = 1;      /* Bei einer Rueckfrage heisst A „Ja“ statt Klick, B (Esc) „Nein“ */
+    if (b != vb || menue != vm) { vb = b; vm = menue; memset(soll, 0, sizeof soll);
+    if (menue) for (unsigned i = 0; i < sizeof km / sizeof *km; i++) { if (b & km[i].b) soll[km[i].t] = 1; } else for (unsigned i = 0; i < sizeof kr / sizeof *kr; i++) if (b & kr[i].b && !(ja && kr[i].b == OF_BTN_A)) soll[kr[i].t] = 1;
+    if (ja) soll[spiel_ja()] = 1;
     for (int i = 1; i < 0x180; i++) if (soll[i] != an[i]) { an[i] = soll[i]; hw_taste(i, an[i]); } }
     /* Zeiger: beschleunigt in einer Drittelsekunde von 120 auf 480 Punkte je Sekunde */
     static u32 seit; static int rx, ry; int zx = !!(b & OF_BTN_RIGHT) - !!(b & OF_BTN_LEFT), zy = !!(b & OF_BTN_DOWN) - !!(b & OF_BTN_UP); if (!zx && !zy) seit = t, rx = ry = 0; u32 g = (t - seit) / 900; int v = 120 + (int)(g > 360 ? 360 : g); if (!menue) v /= 2;        /* auch im Rennen: Die Pausenleiste kennt nur den Zeiger, das Rennen selbst beachtet ihn nicht */
-    rx += zx * v * (int)(d / 100); ry += zy * v * (int)(d / 100); maus_dx += rx / 10000; rx %= 10000; maus_dy += ry / 10000; ry %= 10000; int k = (b & OF_BTN_A ? 1 : 0) | (menue && (b & OF_BTN_X) ? 2 : 0);
+    rx += zx * v * (int)(d / 100); ry += zy * v * (int)(d / 100); maus_dx += rx / 10000; rx %= 10000; maus_dy += ry / 10000; ry %= 10000; int k = (b & OF_BTN_A && !ja ? 1 : 0) | (menue && (b & OF_BTN_X) ? 2 : 0);
 #ifdef KNOEPFE
     zeiger_fest();
 #endif

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.18 – 2026-12-27
+
+- When the game asks a question, such as whether to overwrite a saved game, A now answers "Yes" and B "No". "Yes" used to be on Y
+
 ## 0.2.17 – 2026-12-27
 
 First public version.
