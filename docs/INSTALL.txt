@@ -26,8 +26,8 @@ Tested: version 1.01 from GOG.com
       M.EXE            1112015 bytes  MD5 9b0bc7842f73d18b6d84ff32c7699004
 M.EXE must be exactly one of these versions.
 
-"Graphikausschnitt: Niedrig" (low picture size) is preset. "Hoch" (high) looks
-sharper; you can change it in the game's setup screen.
+The high picture size ("Graphikausschnitt: Hoch") is the default. You can change
+it in the game's setup screen.
 
 Controls
                Race                       Menus
@@ -45,8 +45,12 @@ Controls
 Core Settings > Races and videos: 400 lines (default) or 480 lines.
 
 Settings and saved games are stored in Saves/. The game can only save between two
-races of a championship. All save slots keep the name "No save", because
-naming them needs a keyboard; the picture on the right shows what is in a slot.
+races of a championship. The picture on the right shows what is in a slot.
+
+Naming saved games: select a slot in the load/save screen, choose the letters
+with L and R, add a letter with Y, delete with X, then save. To rename a saved
+game, load it, change the name and save it to the same slot. Loading replaces
+the championship in progress. Replays are named the same way when saving them.
 
 How it works: the core translates the original program into RISC-V code while
 it runs and answers its DOS, BIOS, VGA and sound calls. No game code is

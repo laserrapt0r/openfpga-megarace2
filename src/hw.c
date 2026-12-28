@@ -9,7 +9,8 @@ void hw_taste(int s, int an){ if (kq_h - kq_t > 60) return; if (s & 0x100) kq[kq
 /* BIOS-Tastenpuffer */
 static const char tz[] = "\0\0331234567890-=\b\tqwertyuiop[]\r\0asdfghjkl;'`\0\\zxcvbnm,./\0*\0 ";
 int taste_zu(int z){ if (z >= 'A' && z <= 'Z') z += 32; for (int i = 2; i < (int)sizeof tz - 1; i++) if (z && tz[i] == z) return i; return 0; }      /* Zeichen -> Taste */
-void bios_int9(void){ u32 s = kb; if (!(s & 0x80) && s < 0x59) { u32 t = r16(0x41C), n = t + 2 == 0x3E ? 0x1E : t + 2; if (n != r16(0x41A)) { w16(0x400 + t, s << 8 | (s < sizeof tz - 1 ? (u8)tz[s] : 0)); w16(0x41C, n); } } io_out(0x20, 0x20, 1); }
+void bios_ablegen(u32 v){ u32 t = r16(0x41C), n = t + 2 == 0x3E ? 0x1E : t + 2; if (n != r16(0x41A)) { w16(0x400 + t, v); w16(0x41C, n); } }      /* Scancode << 8 | Zeichen */
+void bios_int9(void){ u32 s = kb; if (!(s & 0x80) && s < 0x59) bios_ablegen(s << 8 | (s < sizeof tz - 1 ? (u8)tz[s] : 0)); io_out(0x20, 0x20, 1); }
 int bios_taste(int weg){ u32 k = r16(0x41A); if (k == r16(0x41C)) return -1; int v = (int)r16(0x400 + k); if (weg) w16(0x41A, k + 2 == 0x3E ? 0x1E : k + 2); return v; }
 void hw_init(void){ irr = imr = isr = 0; last_us = plat_us(); pit_soll = pit_zaehl = 65536; for (int i = 0; i < 48; i++) dac[i] = (u8)((i / 3 >> (2 - i % 3) & 1) * 42 + (i / 3 & 8 ? 21 : 0)); dac_neu = 1; }
 static void takt(void){

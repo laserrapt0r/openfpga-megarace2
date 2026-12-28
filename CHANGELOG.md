@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.2 – 2026-12-28
+
+- The high picture size is now the default, as in the original game. Settings that are already saved stay as they are
+- Saved games and replays can be named without a keyboard: in the name field, L and R change the letter, Y adds one and
+  X deletes. To rename a saved game, load it, change the name and save it to the same slot
+
 ## 0.3.0 – 2026-12-28
 
 - Races and videos are output with 400 lines instead of 480, so every line of the game has the same height and the picture

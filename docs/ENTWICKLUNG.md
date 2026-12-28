@@ -175,12 +175,14 @@ Spieldateien. Das soll so bleiben, auch wenn es Tempo kostet.
 - **Auswahl beim Start:** Je Sprache ein Eintrag (`MegaRace II (…).json`) mit eigenen Dateien und eigener Sicherung `megarace2-XX.sav`. Das OS kennt nur die Dateien
   des gewählten Eintrags, `oeffnen()` in `pocket/main.c` probiert die Namen durch.
 - **Soundkarte:** Die drei Fassungen bringen verschiedene `DIG.INI` mit; der Core gibt stattdessen immer Sound Blaster 16 vor.
+- **Namensfeld** (seit 0.3.2): Das Lade- und Speichermenü und das Speichern einer Wiedergabe fragen je Bild über dieselbe Stelle nach Zeichen (INT 21 AH=0B, Rücksprung 0x4311AD). `spiel_fragt` merkt sich den Zeitpunkt; nur in den 300 ms danach und nicht während einer Rückfrage gelten L/R/Y/X als Buchstabenwahl (`spiel_name`). Den letzten Buchstaben wechselt der Core im Feld selbst (0x8EE018), neue schickt er als Taste, damit das Spiel Länge und Breite prüft.
+  Den Vorgabenamen liest er über den Zeiger 4 Byte vor dem Buchstaben für „Ja“ (in allen drei Fassungen gleich). Am PC: `NAME="ms:was"` mit -1/1 wechseln, 2 anhängen, 0 löschen. Das Laden einer Wiedergabe hat eine eigene Abfrage ohne Namensfeld.
 - **Speichern** geht nur bei laufender Meisterschaft (0x475CD0 ungleich 0).
 - **Sicherung** (`pocket/sichern.c`, seit 0.2.16): Am Gerät fehlte der Spielstand nach einem Start, obwohl die Datei auf der Karte heil war; die Ursache ist nicht bewiesen. In Frage kommen nach den
   OS-Quellen: Das OS wartet beim Start nur begrenzt darauf, dass der Pocket die Sicherung in den Speicherbereich gelegt hat, und es merkt sich eine einmal falsch gelesene Dateigröße für die ganze Sitzung.
   Darum: laden und prüfen, nach 0,5 s im Wechsel auch über `of_file_read_async` selbst von der Karte, höchstens 8 s; danach noch einmal, wenn das Spiel `GAME.SAV` öffnet, und vor jedem Sichern. Kennt das OS keine Datei, wird genau einmal auf der Karte nachgesehen. Geschriebenes wird zurückgelesen und
   bei Misserfolg alle 2 s wiederholt. Prüfbauten: `-DSAV_FEHL=n` (die ersten n Ladeversuche misslingen; 9999 = nur der Weg über die Karte), `-DKARTE_FEHL=n`, `-DSAV_SCHREIBFEHL=n`.
-- **Vorgabe:** `platte_vorgabe` stellt beim ersten Start „Niedrig“ ein; danach gilt die Sicherung.
+- **Vorgabe:** `platte_vorgabe` schaltet beim ersten Start nur „Transfer auf Festplatte“ aus (`GAME.CFG` 0x31), danach gilt die Sicherung. Die Grafikstufe (0x4D, 0 = „Hoch“) bleibt wie vom Spiel vorgegeben; bis 0.3.1 stellte der Core „Niedrig“ ein.
 
 ## Stand der Prüfung
 

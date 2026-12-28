@@ -135,5 +135,18 @@ int spiel_palette_folgt(void){ return r32(D(0x493DCC)) == 2; }
 /* Rueckfragen (Speicherplatz ersetzen, laufendes Rennen verwerfen) wollen den Anfangsbuchstaben von "Ja" in der Sprache des Spiels */
 int spiel_frage;
 void spiel_wartet(void){ u32 z = r32(cpu.r[SP] + 4); spiel_frage = cpu.ip == 0x437BD5 && (z == 0x431059 || z == 0x40AF37); }      /* Ruecksprungziel des Tastenlesens: die beiden Rueckfragefenster */
+/* Namensfeld ohne Tastatur: Die Menues fuer Spielstaende und Wiedergaben fragen je Bild ueber dieselbe Stelle nach Zeichen fuer das Namensfeld. Der letzte
+ * Buchstabe wird im Feld selbst gewechselt; ein neuer kommt als Taste, damit das Spiel Laenge und Breite prueft. Steht noch der Vorgabename leerer Plaetze da
+ * (Zeiger 4 Byte vor dem Buchstaben fuer „Ja“), beginnt der erste Druck einen neuen Namen */
+static u32 name_us; static int name_an;
+void spiel_fragt(void){ if (cpu.ip == 0x437BBD && r32(cpu.r[SP]) == 0x4311AD) name_us = plat_us(), name_an = 1; }
+int spiel_name_offen(void){ if (name_an && plat_us() - name_us > 300000) name_an = 0; return name_an && !spiel_frage; }
+void spiel_name(int was){
+    static const char abc[] = " abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.,-'!?"; const int na = sizeof abc - 1;
+    char *p = (char *)gm + D(0x8EE018); int n = 0; while (n < 23 && p[n]) n++; u32 v = r32(ja - 4); int leer = !n || (v < GAST - 24 && !strncmp(p, (char *)gm + v, 24));
+    if (!was) { p[leer ? 0 : n - 1] = 0; return; }
+    if (leer) { p[0] = 'A'; p[1] = 0; return; }
+    char l = p[n - 1]; if (was == 2) { bios_ablegen((u32)(u8)(l == ' ' ? 'A' : l >= '0' && l <= '9' ? '0' : 'a')); return; }
+    const char *q = strchr(abc, l); p[n - 1] = q ? abc[(q - abc + was + na) % na] : 'a'; }
 int spiel_ja(void){ return taste_zu(gm[ja]); }
 int spiel_ruecklauf_egal(void){ return cpu.ip - 0x422210 < 6; }

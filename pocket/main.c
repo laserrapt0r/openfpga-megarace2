@@ -10,7 +10,7 @@
 #include <stdlib.h>
 #include <stdarg.h>
 #include <unistd.h>
-#define VERSION "0.3.0"
+#define VERSION "0.3.2"
 static u8 gast[GAST_ALLES] __attribute__((aligned(4096))), bildspeicher[VRAM_GROSS] __attribute__((aligned(64)));
 #ifdef FEST
 u32 plat_us(void);
@@ -120,6 +120,9 @@ static void eingabe(void){
     static u8 an[0x180]; u8 soll[0x180]; static u32 vor; u32 t = plat_us(), d = t - vor; if (d < 8000) return; vor = t; if (d > 50000) d = 50000;
     of_input_state_t s; memset(&s, 0, sizeof s); of_input_poll(); of_input_state(0, &s); u32 b = s.buttons; int menue = bild_modus != 0x13;
     int x = s.joy_lx, y = s.joy_ly; if (x < -12000) b |= OF_BTN_LEFT; if (x > 12000) b |= OF_BTN_RIGHT; if (menue) { if (y < -12000) b |= OF_BTN_UP; if (y > 12000) b |= OF_BTN_DOWN; } if (s.trigger_r > 12000) b |= OF_BTN_A; if (s.trigger_l > 12000) b |= OF_BTN_B;
+    /* Namensfeld: L/R wechseln den letzten Buchstaben, Y haengt einen an, X loescht; gehalten wiederholen sich L, R und X */
+    static u32 nk, ns; u32 k4 = b & (OF_BTN_L1 | OF_BTN_R1 | OF_BTN_X | OF_BTN_Y); int neu = k4 != nk; nk = k4; if (neu) ns = t + 400000;
+    if (menue && spiel_name_offen()) { b &= ~OF_BTN_X; if (k4 && (neu || (k4 != OF_BTN_Y && (s32)(t - ns) >= 0))) { if (!neu) ns = t + 100000; spiel_name(k4 & OF_BTN_X ? 0 : k4 & OF_BTN_Y ? 2 : k4 & OF_BTN_R1 ? 1 : -1); } }
     static u32 vb = ~0u; static int vm, ja; if (!(b & OF_BTN_A)) ja = 0; else if (spiel_frage && !(vb & OF_BTN_A)) ja = 1;      /* Bei einer Rueckfrage heisst A „Ja“ statt Klick, B (Esc) „Nein“ */
     if (b != vb || menue != vm) { vb = b; vm = menue; memset(soll, 0, sizeof soll);
     if (menue) for (unsigned i = 0; i < sizeof km / sizeof *km; i++) { if (b & km[i].b) soll[km[i].t] = 1; } else for (unsigned i = 0; i < sizeof kr / sizeof *kr; i++) if (b & kr[i].b && !(ja && kr[i].b == OF_BTN_A)) soll[kr[i].t] = 1;

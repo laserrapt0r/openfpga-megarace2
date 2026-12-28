@@ -116,11 +116,7 @@ u8 *platte_holen(const char *n, u32 *l){ int i = finde(ARCHIV, n); if (i < 0) re
 /* je Datei: Laenge, Name (48), Inhalt. Geladen wird nur, was das Spiel nicht schon selbst geschrieben hat */
 u32 platte_sichern(u8 *z, u32 platz){ u32 k = 0; for (int i = 0; i < N_RAM; i++) if (ram[i].n[0] && !strstr(ram[i].n, ".TMP") && k + 52 + ram[i].l <= platz) { memcpy(z + k, &ram[i].l, 4); memcpy(z + k + 4, ram[i].n, 48); memcpy(z + k + 52, ram[i].p, ram[i].l); k += (52 + ram[i].l + 3) & ~3u; } return k; }
 void platte_laden(const u8 *q, u32 n){ u32 k = 0; while (k + 52 <= n) { u32 l; memcpy(&l, q + k, 4); char t[48]; memcpy(t, q + k + 4, 48); t[47] = 0; if (l > n - k - 52 || !t[0]) return; if (ram_finde(t) >= 0) { k += (52 + l + 3) & ~3u; continue; } int i = ram_neu(t); if (i < 0) return; if (l > ram[i].platz) { free(ram[i].p); ram[i].p = malloc(l); ram[i].platz = l; } if (!ram[i].p) { ram[i].n[0] = 0; return; } memcpy(ram[i].p, q + k + 52, l); ram[i].l = l; k += (52 + l + 3) & ~3u; } }
-/* Erster Start: die sparsame Grafikstufe des Spiels voreinstellen (Setup > Grafikausschnitt > Niedrig). Sobald das Spiel seine
- * Einstellungen selbst schreibt, gelten die. Geaendert werden nur einzelne Werte in den Einstellungsdateien des Nutzers, im Speicher */
-static u8 *haken_bei(u8 *b, u32 l, const char *n){ u32 m = (u32)strlen(n); for (u32 i = 0; i + m < l; i++) if (!memcmp(b + i, n, m)) { i += m; for (int z = 0; z < 3; z++) { while (i < l && b[i] != '\n') i++; i++; } return i < l ? b + i : 0; } return 0; }      /* Knopf im Setup: auf Name, x und y folgt der Zustand (2 = angekreuzt) */
-void platte_vorgabe(void){ static const char N[] = "TEXTE\\GAME.CFG"; if (ram_finde(N) >= 0) return; u32 l; u8 *b = platte_holen(N, &l); if (!b) return; if (l != 113 || (b[0] != 90 && b[0] != 68) || b[0x31] != 2 || b[0x4D]) { free(b); return; }
-    b[0] = 68; b[0x31] = 1; b[0x4D] = 1; int i = ram_neu(N); if (i < 0) { free(b); return; } free(ram[i].p); ram[i].p = b; ram[i].l = ram[i].platz = l;
-    i = finde(ARCHIV, "M.EXE"); if (i < 0) return; const char *O = vz[i].gr == 1112031 ? "TEXTE\\OPT.ALL" : vz[i].gr == 1112015 ? "TEXTE\\OPT.FRA" : "TEXTE\\OPT.USA"; b = platte_holen(O, &l); if (!b) return;
-    u8 *hoch = haken_bei(b, l, "opt2\r\n"), *tief = haken_bei(b, l, "opt4\r\n"); if (!hoch || !tief || *hoch != '2' || *tief != '1' || (i = ram_neu(O)) < 0) { free(b); return; }      /* dazu die Haekchen im Setup */
-    *hoch = '1'; *tief = '2'; free(ram[i].p); ram[i].p = b; ram[i].l = ram[i].platz = l; }
+/* Erster Start: „Transfer auf Festplatte“ aus, sonst kopiert das Spiel vor jedem Rennen Filme auf eine Festplatte, die es hier nicht gibt. Alles andere, auch
+ * die Grafikstufe („Hoch“), bleibt wie vom Spiel vorgegeben. Sobald es seine Einstellungen selbst schreibt, gelten die. Geaendert wird nur im Speicher */
+void platte_vorgabe(void){ static const char N[] = "TEXTE\\GAME.CFG"; if (ram_finde(N) >= 0) return; u32 l; u8 *b = platte_holen(N, &l); if (!b) return; if (l != 113 || b[0x31] != 2) { free(b); return; }
+    b[0x31] = 1; int i = ram_neu(N); if (i < 0) { free(b); return; } free(ram[i].p); ram[i].p = b; ram[i].l = ram[i].platz = l; }

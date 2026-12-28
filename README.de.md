@@ -11,7 +11,7 @@ Der Core führt das **unveränderte Originalprogramm** von der SD-Karte aus: Er 
 läuft, und beantwortet dessen Aufrufe an DOS, BIOS, VGA, Maus und Soundkarte. **Weder dieses Repository noch die
 Veröffentlichungen enthalten Spieldaten** – man braucht eine eigene Kopie des Spiels.
 
-> **Stand:** Version 0.3.0, spielbar auf dem Analogue Pocket. Vorspann, Menüs, Videos, Rennen auf allen sechs Strecken und
+> **Stand:** Version 0.3.2, spielbar auf dem Analogue Pocket. Vorspann, Menüs, Videos, Rennen auf allen sechs Strecken und
 > Spielstände funktionieren. Das Spiel wurde am Gerät durchgespielt.
 
 ## Installation
@@ -59,9 +59,9 @@ Veröffentlichungen enthalten Spieldaten** – man braucht eine eigene Kopie des
 | Steuerkreuz, linker Stick | Lenken | Zeiger bewegen |
 | A | Gas | Klicken; „Ja“ bei Rückfragen des Spiels |
 | B | Bremse | Zurück; „Nein“ bei Rückfragen des Spiels |
-| R / L | Nach vorn / hinten feuern | |
-| X | Nächste Frontwaffe | Rechtsklick |
-| Y | Nächste Heckwaffe | |
+| R / L | Nach vorn / hinten feuern | Namensfeld: nächster / voriger Buchstabe |
+| X | Nächste Frontwaffe | Rechtsklick; Namensfeld: Buchstaben löschen |
+| Y | Nächste Heckwaffe | Namensfeld: Buchstaben anhängen |
 | Start | Pausenleiste; Video überspringen | Zurück |
 | Select | Nach hinten feuern | Eingabetaste |
 
@@ -74,7 +74,7 @@ Das Spiel gibt seine Bildrate selbst vor: bei freier Fahrt 25 Bilder pro Sekunde
 etwa 12 bis 40. Kommt die Hardware nicht nach, lässt das Spiel keine Bilder aus, sondern wird langsamer; der Core holt
 Rückstände bis 240 ms auf.
 
-Im Setup des Spiels gibt es zwei Grafikstufen, *Niedrig* (voreingestellt) und *Hoch*. Im Simulator, je Strecke 75
+Im Setup des Spiels gibt es zwei Grafikstufen, *Niedrig* und *Hoch* (voreingestellt). Im Simulator, je Strecke 75
 Sekunden gemessen, laufen die Rennen in „Hoch“ mit durchschnittlich 22 bis 25 Bildern pro Sekunde im vorgesehenen Tempo; nur in den vollsten
 Szenen von Strecke 4 entsteht Rückstand (im Mittel des Laufs 1,6 %).
 
@@ -82,8 +82,15 @@ Rennen und Videos gibt der Core mit den 400 Zeilen des Spiels aus. *Core Setting
 stellt auf 480 Zeilen um, in der Hand und am Dock; das gilt sofort und bleibt gespeichert.
 
 Einstellungen und Spielstände liegen im Ordner `Saves` des Pocket. Speichern kann das Spiel nur zwischen zwei Rennen
-einer Meisterschaft. Alle Plätze heißen weiter „Nicht speichern“, weil man zum Benennen eine Tastatur bräuchte; das Bild
-neben der Liste zeigt, was im Platz steckt.
+einer Meisterschaft. Das Bild neben der Liste zeigt, was im Platz steckt.
+
+### Spielstände benennen
+
+Das geht ohne Tastatur: im Lade- und Speichermenü einen Platz anklicken, mit L und R den Buchstaben wählen, mit Y den nächsten
+anhängen, mit X löschen. Der erste Druck ersetzt den Vorgabenamen „Nicht speichern“. Der Name wird beim Speichern übernommen.
+Um einen vorhandenen Spielstand umzubenennen, lädt man ihn, ändert den Namen und speichert auf denselben Platz. Das Laden
+ersetzt die laufende Meisterschaft, sie also vorher speichern. Wiedergaben lassen sich beim Speichern nach einem Rennen
+genauso benennen.
 
 ## Funktionsweise
 
@@ -107,7 +114,7 @@ Nötig sind Docker, Git, eine Shell und Python 3. Im Hauptverzeichnis des Reposi
 ```sh
 tools/setup.sh                      # einmalig: holt das openfpgaOS-SDK, baut das Compiler-Image
 tools/pocket.sh                     # build/megarace2.elf
-python3 -I tools/paket.py           # dist/megarace2-pocket-v0.3.0.zip
+python3 -I tools/paket.py           # dist/megarace2-pocket-v0.3.2.zip
 tools/deploy.sh <SD-Karte> <Spielordner>   # kopiert Paket und eigene Spieldateien auf die Karte
 ```
 

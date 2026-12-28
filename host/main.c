@@ -41,6 +41,7 @@ int main(int c, char **v){
         if (ms >= nb) { ppm(ms); nb = ms + jedes; }
         { static const char *z; static int an; if (!an) { an = 1; z = getenv("SETZE"); } while (z && *z && (u32)atoi(z) <= ms) { unsigned m, o, v; if (sscanf(z, "%u:%x:%x", &m, &o, &v) == 3) w32(o, v); z = strchr(z, ','); if (z) z++; } }     /* Pruefhilfe: Speicherworte setzen (ms:adresse:wert) */
         while (t && *t && (u32)atoi(t) <= ms) { const char *q = strchr(t, ':'); long s = strtol(q + 1, (char **)&q, 0); hw_taste((int)(s & 0x1FF), !(s & 0x1000)); t = *q == ',' ? q + 1 : 0; }
+        { static const char *z; static int an; if (!an) { an = 1; z = getenv("NAME"); } while (z && *z && (u32)atoi(z) <= ms) { int m, w; if (sscanf(z, "%d:%d", &m, &w) == 2 && spiel_name_offen()) spiel_name(w); z = strchr(z, ','); if (z) z++; } }      /* Namensfeld: ms:was, s. spiel_name */
         while (mt && *mt && (u32)atoi(mt) <= ms) { int z, x, y, k; if (sscanf(mt, "%d:%d:%d:%d", &z, &x, &y, &k) == 4) { maus_dx = x - (int)r32(D(0x485AD8)); maus_dy = y - (int)r32(D(0x485ADC)); maus_k = k; } mt = strchr(mt, ','); if (mt) mt++; } }
 aus: ppm(plat_us() / 1000); printf("n=%llu ip=%x gelesen=%llu\n", (unsigned long long)cpu.n, (unsigned)cpu.ip, (unsigned long long)gelesen);
 #ifdef ANALYSE

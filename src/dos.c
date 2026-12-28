@@ -151,7 +151,7 @@ static void int21(void){
     char n[96]; u32 ds = cpu.sb[DS], h = W(rBX);
     switch (AH_) {
     case 0x02: plat_log("%c", (int)(rDX & 255)); return; case 0x09: for (u32 a = ds + rDX; gm[a] != '$'; a++) plat_log("%c", gm[a]); return;
-    case 0x06: case 0x0B: rAX &= ~255u; if (AH_ == 0x0B && bios_taste(0) >= 0) rAX |= 255; return; case 0x07: case 0x08: case 0x01: { static int zweit; if (zweit) { rAX = (rAX & ~255u) | (u32)zweit; zweit = 0; return; } int t = bios_taste(1); if (t < 0) { cpu.ip -= 2; spiel_wartet(); hw_warten(); return; } spiel_frage = 0; if (!(t & 255)) zweit = t >> 8 & 255; rAX = (rAX & ~255u) | ((u32)t & 255); return; }      /* wartet auf eine Taste */
+    case 0x06: case 0x0B: rAX &= ~255u; if (AH_ == 0x0B) { spiel_fragt(); if (bios_taste(0) >= 0) rAX |= 255; } return; case 0x07: case 0x08: case 0x01: { static int zweit; if (zweit) { rAX = (rAX & ~255u) | (u32)zweit; zweit = 0; return; } int t = bios_taste(1); if (t < 0) { cpu.ip -= 2; spiel_wartet(); hw_warten(); return; } spiel_frage = 0; if (!(t & 255)) zweit = t >> 8 & 255; rAX = (rAX & ~255u) | ((u32)t & 255); return; }      /* wartet auf eine Taste */
     case 0x0E: rAX = (rAX & ~255u) | 5; return; case 0x19: rAX = (rAX & ~255u) | 2; return; case 0x1A: dta = ds + rDX; return; case 0x2F: rBX = dta - cpu.sb[ES]; return;
     case 0x25: vek_setze((int)AL_, cpu.s[DS], rDX); return; case 0x35: { int v = (int)AL_; cpu_seg(ES, vek[v].sel); rBX = vek[v].off; return; }
     case 0x2A: SET16(rCX, 1996); SET16(rDX, 9 << 8 | 1); rAX &= ~255u; return;

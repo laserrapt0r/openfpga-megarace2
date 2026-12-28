@@ -63,7 +63,9 @@ static void sicherer_zeitpunkt(void){
 static int zeilen = 480, gezeigt = -1;
 /* Einstellung "Races and videos" im Core-Menue des Pocket (interact.json, Adresse 0xF700000C): 0 = 400 Zeilen, sonst 480. of_interact_get taugt dafuer
  * nicht: Es liest einen Bereich im SDRAM, den dieser Bitstream nicht aus dem Menue beschreibt. Das Register ist fuer das Maustempo gedacht, das hier niemand nutzt */
+#ifndef EINST_ZEILEN                         /* der aeltere Simulator mit Sicherung kennt das Register nicht: -DEINST_ZEILEN=0 */
 #define EINST_ZEILEN (*(volatile unsigned *)0x4000006C)
+#endif
 static int umschalten(int h, unsigned marke){
     int n = h == 480 || EINST_ZEILEN ? 480 : 400; if (n == zeilen) return 0; of_gpu_wait(marke);
     of_video_mode_t m = { .width = 640, .height = (uint16_t)n, .stride = 640, .color_mode = OF_VIDEO_MODE_8BIT }; if (of_video_set_mode(&m)) return 0; zeilen = n; return 1; }

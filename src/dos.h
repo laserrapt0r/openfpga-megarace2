@@ -53,11 +53,15 @@ u32  io_in(u32 p, int z);
 void io_out(u32 p, u32 v, int z);
 void hw_taste(int scan, int an);                    /* 0x100 = E0-Vorsatz */
 int  bios_taste(int weg);
+void bios_ablegen(u32 v);                         /* Scancode << 8 | Zeichen in den Tastenpuffer */
 int  taste_zu(int zeichen);
 int  spiel_ruecklauf_egal(void);   /* das Spiel wartet nur wegen der Palette auf den Ruecklauf; das erledigt hier die Bildausgabe */
 extern int spiel_frage;      /* Das Spiel zeigt eine Rueckfrage und wartet auf die Taste */
 void spiel_wartet(void);
 int  spiel_ja(void);              /* Taste, mit der das Spiel seine Rueckfragen bejaht (je nach Sprache) */
+void spiel_fragt(void);           /* INT 21 AH=0B: Kommt die Abfrage aus einem Namensfeld? */
+int  spiel_name_offen(void);      /* ein Menue mit Namensfeld (Spielstaende, Wiedergaben) nimmt gerade Zeichen an */
+void spiel_name(int was);         /* -1/1 letzten Buchstaben wechseln, 2 anhaengen, 0 loeschen */
 void bios_int9(void);
 extern u8 dac[768]; extern int dac_neu, pal_folgt;       /* pal_folgt: zur eben umgeschalteten Seite kommt gleich noch eine Palette */
 extern int maus_x, maus_y, maus_k, maus_dx, maus_dy;

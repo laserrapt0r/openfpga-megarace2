@@ -11,7 +11,7 @@ The core runs the **unchanged original program** from your SD card: it translate
 running and answers the DOS, BIOS, VGA, mouse and sound calls the game makes. **No game data is part of this repository
 or of its releases** – you need your own copy of the game.
 
-> **Status:** version 0.3.0, playable on the Analogue Pocket. Intro, menus, videos, races on all six tracks and saved games
+> **Status:** version 0.3.2, playable on the Analogue Pocket. Intro, menus, videos, races on all six tracks and saved games
 > work. The game has been played through on the device.
 
 ## Installation
@@ -59,9 +59,9 @@ or of its releases** – you need your own copy of the game.
 | D-pad, left stick | Steer | Move the pointer |
 | A | Accelerate | Click; "Yes" when the game asks a question |
 | B | Brake | Back; "No" when the game asks a question |
-| R / L | Fire forward / backward | |
-| X | Next front weapon | Right click |
-| Y | Next rear weapon | |
+| R / L | Fire forward / backward | Name field: next / previous letter |
+| X | Next front weapon | Right click; name field: delete a letter |
+| Y | Next rear weapon | Name field: add a letter |
 | Start | Pause bar; skip a video | Back |
 | Select | Fire backward | Enter |
 
@@ -74,7 +74,7 @@ The game sets its own frame rate: 25 frames per second when driving freely, and 
 with the speed of the car. If the hardware cannot keep up, the game slows down instead of skipping frames; the core makes up
 delays of up to 240 ms.
 
-The game's setup screen offers two picture sizes, *low* (preset) and *high*. In simulator measurements of
+The game's setup screen offers two picture sizes, *low* and *high* (default). In simulator measurements of
 75 seconds per track, races in the high size average 22 to 25 frames per second at the game's intended speed; only the busiest
 scenes of track 4 fall behind (1.6 % on average over the run).
 
@@ -82,8 +82,14 @@ The core outputs races and videos with the game's 400 lines. *Core Settings > Ra
 to 480 lines, in the hand and docked; the change applies at once and is remembered.
 
 Settings and saved games are kept in the Pocket's `Saves` folder. The game can only save between two races of a
-championship. All save slots keep the name "No save" ("Nicht speichern" in German), because naming them needs a keyboard; the picture next to
-the list shows what is in a slot.
+championship. The picture next to the list shows what is in a slot.
+
+### Naming saved games
+
+No keyboard is needed: select a slot in the load/save screen, choose the letters with L and R, add the next one with Y and
+delete with X. The first press replaces the default name "No save". The name is stored when you save. To rename an existing
+saved game, load it, change the name and save it to the same slot. Loading replaces the championship in progress, so save
+that first. Replays can be named the same way when you save them after a race.
 
 ## How it works
 
@@ -106,7 +112,7 @@ You need Docker, Git, a shell and Python 3. From the repository root:
 ```sh
 tools/setup.sh                      # once: fetches the openfpgaOS SDK, builds the compiler image
 tools/pocket.sh                     # build/megarace2.elf
-python3 -I tools/paket.py           # dist/megarace2-pocket-v0.3.0.zip
+python3 -I tools/paket.py           # dist/megarace2-pocket-v0.3.2.zip
 tools/deploy.sh <SD card> <game folder>   # copies the package and your game files to the card
 ```
 
