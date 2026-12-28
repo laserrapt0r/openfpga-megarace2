@@ -11,8 +11,8 @@ The core runs the **unchanged original program** from your SD card: it translate
 running and answers the DOS, BIOS, VGA, mouse and sound calls the game makes. **No game data is part of this repository
 or of its releases** – you need your own copy of the game.
 
-> **Status:** version 0.2.20, playable on the Analogue Pocket. Intro, menus, videos, races on all six tracks and saved games
-> work. A complete championship has not been played through yet.
+> **Status:** version 0.3.0, playable on the Analogue Pocket. Intro, menus, videos, races on all six tracks and saved games
+> work. The game has been played through on the device.
 
 ## Installation
 
@@ -78,6 +78,9 @@ The game's setup screen offers two picture sizes, *low* (preset) and *high*. In 
 75 seconds per track, races in the high size average 22 to 25 frames per second at the game's intended speed; only the busiest
 scenes of track 4 fall behind (1.6 % on average over the run).
 
+The core outputs races and videos with the game's 400 lines. *Core Settings > Races and videos* in the Pocket menu switches
+to 480 lines, in the hand and docked; the change applies at once and is remembered.
+
 Settings and saved games are kept in the Pocket's `Saves` folder. The game can only save between two races of a
 championship. All save slots keep the name "No save" ("Nicht speichern" in German), because naming them needs a keyboard; the picture next to
 the list shows what is in a slot.
@@ -103,7 +106,7 @@ You need Docker, Git, a shell and Python 3. From the repository root:
 ```sh
 tools/setup.sh                      # once: fetches the openfpgaOS SDK, builds the compiler image
 tools/pocket.sh                     # build/megarace2.elf
-python3 -I tools/paket.py           # dist/megarace2-pocket-v0.2.20.zip
+python3 -I tools/paket.py           # dist/megarace2-pocket-v0.3.0.zip
 tools/deploy.sh <SD card> <game folder>   # copies the package and your game files to the card
 ```
 
@@ -112,9 +115,9 @@ tools/deploy.sh <SD card> <game folder>   # copies the package and your game fil
 
 ## Credits
 
-- [openfpgaOS and its SDK](https://github.com/openfpgaOS/openfpgaSDK) by ThinkElastic (Apache-2.0): FPGA bitstream,
-  operating system and libraries. The release contains its prebuilt files unchanged; the bitstream includes parts by
-  others, see [docs/openfpgaCore_NOTICE.txt](docs/openfpgaCore_NOTICE.txt).
+- [openfpgaOS and its SDK](https://github.com/openfpgaOS/openfpgaSDK) by ThinkElastic (Apache-2.0): FPGA core,
+  operating system and libraries. The release contains a modified build, see [fpga/README.md](fpga/README.md); the bitstream
+  includes parts by others, see [docs/openfpgaCore_NOTICE.txt](docs/openfpgaCore_NOTICE.txt).
 - [musl](https://musl.libc.org/) (MIT): the C library
 - libgcc (GPL-3.0-or-later with the GCC Runtime Library Exception): compiler support routines
 - [Cephes](https://www.netlib.org/cephes/) by Stephen L. Moshier: polynomial coefficients for sine, cosine and arctangent

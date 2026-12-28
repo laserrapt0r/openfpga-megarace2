@@ -1,0 +1,271 @@
+diff --git a/dist/core/video.json b/dist/core/video.json
+index 145d1ff..48384ea 100644
+--- a/dist/core/video.json
++++ b/dist/core/video.json
+@@ -43,8 +43,8 @@
+                 "mirror": 0
+             },
+             {
+-                "width": 400,
+-                "height": 300,
++                "width": 640,
++                "height": 400,
+                 "aspect_w": 4,
+                 "aspect_h": 3,
+                 "rotation": 0,
+diff --git a/src/firmware/os/targets/pocket/video.c b/src/firmware/os/targets/pocket/video.c
+index c4958c0..e833a03 100644
+--- a/src/firmware/os/targets/pocket/video.c
++++ b/src/firmware/os/targets/pocket/video.c
+@@ -74,7 +74,7 @@ static const video_scaler_mode_t scaler_modes[] = {
+     {320, 224, 2},
+     {320, 256, 3},
+     {320, 288, 4},
+-    {400, 300, 5},
++    {640, 400, 5},   /* 4:3; slot 5 (core_top.v scaler_slot_*(5)) */
+     {256, 240, 6},
+     {640, 480, 7},   /* 4:3; full-res slot 7 (core_top.v scaler_slot_*(7)) */
+ };
+diff --git a/src/fpga/targets/pocket/core_top.v b/src/fpga/targets/pocket/core_top.v
+index 0c3e3cc..6b7fb34 100644
+--- a/src/fpga/targets/pocket/core_top.v
++++ b/src/fpga/targets/pocket/core_top.v
+@@ -2427,7 +2427,7 @@ assign video_hs = vidout_hs;
+                 3'd2: scaler_slot_width = 10'd320;
+                 3'd3: scaler_slot_width = 10'd320;
+                 3'd4: scaler_slot_width = 10'd320;
+-                3'd5: scaler_slot_width = 10'd400;
++                3'd5: scaler_slot_width = 10'd640;   /* 640x400 */
+                 3'd6: scaler_slot_width = 10'd256;
+                 3'd7: scaler_slot_width = 10'd640;   /* 640x480 (full-res) */
+                 default: scaler_slot_width = 10'd320;
+@@ -2444,9 +2444,9 @@ assign video_hs = vidout_hs;
+                 3'd2: scaler_slot_height = 10'd224;
+                 3'd3: scaler_slot_height = 10'd256;
+                 3'd4: scaler_slot_height = 10'd288;
+-                3'd5: scaler_slot_height = 10'd300;
++                3'd5: scaler_slot_height = 10'd400;   /* 640x400 */
+                 3'd6: scaler_slot_height = 10'd240;
+-                3'd7: scaler_slot_height = 10'd480;   /* 640x480 (full-res); V_TOTAL floors to 18+480=498 -> ~31.6 Hz at the 12.288 MHz video clock */
++                3'd7: scaler_slot_height = 10'd480;   /* 640x480 (full-res); active end 18+480=498, below the V_TOTAL floor of 514 -> 60.0 Hz at 525 lines, 24.576 MHz */
+                 default: scaler_slot_height = 10'd240;
+             endcase
+         end
+diff --git a/src/fpga/targets/pocket/seeds/rr25.seed b/src/fpga/targets/pocket/seeds/rr25.seed
+new file mode 100644
+index 0000000..8351c19
+--- /dev/null
++++ b/src/fpga/targets/pocket/seeds/rr25.seed
+@@ -0,0 +1 @@
++14
+diff --git a/src/fpga/targets/pocket/variants/rr25.mk b/src/fpga/targets/pocket/variants/rr25.mk
+new file mode 100644
+index 0000000..0a60d04
+--- /dev/null
++++ b/src/fpga/targets/pocket/variants/rr25.mk
+@@ -0,0 +1,32 @@
++#------------------------------------------------------------------------------
++# SPDX-License-Identifier: Apache-2.0
++# SPDX-FileType: SOURCE
++#------------------------------------------------------------------------------
++# rr25: os25 (optimized, 95 MHz) with a 1024-set BTB and a 4 KB GShare, for
++# large 2.5D programs that draw affine spans only. The block RAM for the
++# predictor and some timing margin come from the GPU parts such a program does
++# not use: perspective, depth, Q29 scale and the 0x4C column lists (caps clear).
++# Everything else, including compact and long 0x48 lists, colormaps,
++# translucency, palette and the CPU command ring, is the os25 set.
++DEFS := INCLUDE_ANALOGIZER INCLUDE_HW_MIXER INCLUDE_TRANSLUC \
++        INCLUDE_PALETTE INCLUDE_COMPACT_SPAN INCLUDE_4PLAYER INCLUDE_BANK_ROW_TRACK \
++        INCLUDE_CPU_RING INCLUDE_GPU_WRITE_BURSTS EXCLUDE_GPU_COMMAND_DMA \
++        INCLUDE_SPAN_DEDICATED_MULT INCLUDE_SDRAM_WRITE_PIPE \
++        INCLUDE_SDRAM_MASKED_BURSTS INCLUDE_SDRAM_WHOLE_BURSTS \
++        INCLUDE_GPU_CMAP_STORE INCLUDE_GPU_TEX_LINE64 \
++        INCLUDE_GPU_SPAN_EARLY_HANDOFF INCLUDE_GPU_SPAN_PREP \
++        INCLUDE_SDRAM_WQ_MLAB INCLUDE_CPU_WRQ_MLAB GC_ADAPTIVE_ARB \
++        INCLUDE_GPU_CLAMP_PARALLEL INCLUDE_CLK95 \
++        POCKET_GUARD_FIRST_FETCH POCKET_LCD_PHASE POCKET_TEX_TIMING \
++        INCLUDE_GPU_WQ16 POCKET_GPU_DRAIN_AT_6 \
++        EXCLUDE_GPU_PERSPECTIVE EXCLUDE_GPU_DEPTH
++# Same mixer as the 1.0 os25 image (AUDIO_BANK=1); RR_MIXER=compact|none.
++RR_MIXER ?= bank
++DEFS += $(if $(filter bank,$(RR_MIXER)),INCLUDE_AUDIO_MIXER_BANK) $(if $(filter compact,$(RR_MIXER)),INCLUDE_AUDIO_MIXER_COMPACT)
++ifeq ($(RR_MIXER),none)
++DEFS := $(filter-out INCLUDE_HW_MIXER,$(DEFS))
++endif
++# Scaler slot 5 is 640x400. Seed 14 (seeds/rr25.seed): setup +0.174, hold +0.014 ns;
++# 14,461 ALMs, 304 M10K, 22 DSP. MIF 88abdc5e.
++VEXII_CFG := rr25
++PROFILE_QSF := variants/os25.qsf variants/pocket-speed.qsf
+diff --git a/src/fpga/test/Makefile b/src/fpga/test/Makefile
+index 5399977..124ec8f 100644
+--- a/src/fpga/test/Makefile
++++ b/src/fpga/test/Makefile
+@@ -1000,7 +1000,7 @@ GPU_ACCEPT_CPP = tb_gpu_acceptance_main.cpp
+ # well as the gpu_core parameters selected by targets/pocket/core_top.v.
+ GPU_POCKET_PROFILE_DIR ?= obj_dir_gpu_pocket
+ GPU_POCKET_PROFILE_ARGS ?=
+-GPU_POCKET_PROFILES := os20-stock os20-optimized os25-stock os25-optimized
++GPU_POCKET_PROFILES := os20-stock os20-optimized os25-stock os25-optimized rr25
+ GPU_POCKET_COMMON = -GINCLUDE_PARAM_TRI=0 -GINCLUDE_VERT_TRI=0 -GINCLUDE_PARAM_TRI_RECS=0 \
+     -GINCLUDE_TEX_MEM=0 -GINCLUDE_DIRECT_COLOR=0 -GINCLUDE_XFORM_RGB=0 \
+     -GINCLUDE_CLIP_TRI=0 -GINCLUDE_VTX_CACHE=0 -GINCLUDE_GPU_LIGHT=0 \
+@@ -1017,6 +1017,14 @@ GPU_POCKET_os25 = -GINCLUDE_COMPACT_SPAN=1 -GINCLUDE_COLUMN_LIST=1 \
+     -GGPU_SPAN_EARLY_HANDOFF=1 -GGPU_SPAN_PREP=1 -GINCLUDE_CPU_RING=1 \
+     -GINCLUDE_COMMAND_DMA=0 -GGPU_TEX_CMAP_SET_BITS=8 -GGPU_TEX_CMAP_REL_TAG=1 \
+     -GGPU_TEX_CACHE_SET_BITS=8 -GGPU_TEX_CACHE_LINE_BITS=6
++# rr25: os25 without perspective, depth, Q29 scale and column lists.
++GPU_POCKET_rr25 = -GINCLUDE_COMPACT_SPAN=1 -GINCLUDE_COLUMN_LIST=0 \
++    -GINCLUDE_PERSPECTIVE=0 -GINCLUDE_DEPTH=0 -GINCLUDE_PARAM_SPAN_Q29=0 \
++    -GGPU_SPAN_EARLY_HANDOFF=1 -GGPU_SPAN_PREP=1 -GINCLUDE_CPU_RING=1 \
++    -GINCLUDE_COMMAND_DMA=0 -GGPU_TEX_CMAP_SET_BITS=8 -GGPU_TEX_CMAP_REL_TAG=1 \
++    -GGPU_TEX_CACHE_SET_BITS=8 -GGPU_TEX_CACHE_LINE_BITS=6
++GPU_POCKET_TEST_rr25 = -DGPU_TEST_NO_COMMAND_DMA -DGPU_TEST_NO_COLUMN_LIST -DGPU_TEST_NO_PERSPECTIVE \
++    -DGPU_TEST_NO_DEPTH -DGPU_TEST_NO_PARAM_SPAN_Q29
+ # The lean test gate checks that compact spans and column lists drain.
+ # Long affine spans, including translucency, remain enabled on os20.
+ GPU_POCKET_TEST_os20 = -DGPU_TEST_OS30_LEAN -DGPU_TEST_NO_PERSPECTIVE \
+diff --git a/src/fpga/test/check_os25_timing.py b/src/fpga/test/check_os25_timing.py
+index 4ff8120..9cf9f30 100644
+--- a/src/fpga/test/check_os25_timing.py
++++ b/src/fpga/test/check_os25_timing.py
+@@ -8,6 +8,10 @@ import sys
+ import tempfile
+ 
+ 
++def index_width(source):
++    return int(re.search(r"wire\s+\[(\d+):0\]\s+fetch_logic_ctrls_0_down_GSharePlugin_logic_HASH;", source)[1]) + 1
++
++
+ def extract(source, module):
+     # Collect the combinational assignments between the listed inputs and
+     # outputs. This includes the original PC arbiter, BTB masks and history
+@@ -78,7 +82,7 @@ def extract(source, module):
+         drivers[match[1]] = match[0]
+     code = [f"module {module}(input wire [16:0] stim, input wire [7:0] ctrl, "
+             "input wire [175:0] payload, input wire [63:0] slices, input wire [3:0] sel, "
+-            "output wire [95:0] forwarded, output wire [10:0] hash, output wire [34:0] rvc);"]
++            f"output wire [95:0] forwarded, output wire [{index_width(source) - 1}:0] hash, output wire [34:0] rvc);"]
+     used = set()
+ 
+     def add(name):
+@@ -127,7 +131,7 @@ module top;
+   reg [3:0] sel;
+   wire [34:0] old_rvc, new_rvc;
+   wire [95:0] expected, actual;
+-  wire [10:0] old_hash, new_hash;
++  wire [HASH_WIDTH-1:0] old_hash, new_hash;
+   stock a(stim, ctrl, payload, slices, sel, expected, old_hash, old_rvc);
+   optimized b(stim, ctrl, payload, slices, sel, actual, new_hash, new_rvc);
+   initial begin
+@@ -181,6 +185,7 @@ module top;
+   end
+ endmodule
+ """
++    design = design.replace("HASH_WIDTH", str(index_width(Path(base).read_text())))
+     with tempfile.TemporaryDirectory() as tmp:
+         path = Path(tmp) / "compare.sv"
+         path.write_text(design)
+diff --git a/src/fpga/test/tb_os30_swap_main.cpp b/src/fpga/test/tb_os30_swap_main.cpp
+index 23229e4..45fa91d 100644
+--- a/src/fpga/test/tb_os30_swap_main.cpp
++++ b/src/fpga/test/tb_os30_swap_main.cpp
+@@ -90,7 +90,7 @@ static void trial(int width, int height, int phase, int tick, bool change_mode)
+ static int run_modes(bool indexed) {
+     dut.indexed = indexed;
+     const int modes[][2] = {{320,240}, {320,200}, {320,224}, {320,256},
+-                            {320,288}, {400,300}, {256,240}, {640,480}};
++                            {320,288}, {640,400}, {256,240}, {640,480}};
+     int cases = 0;
+     for (const auto &mode : modes) {
+         for (int phase : {0,23000,47000,93000}) {
+diff --git a/src/fpga/vendor/vexriscv/configs/rr25.cfg b/src/fpga/vendor/vexriscv/configs/rr25.cfg
+new file mode 100644
+index 0000000..c80668e
+--- /dev/null
++++ b/src/fpga/vendor/vexriscv/configs/rr25.cfg
+@@ -0,0 +1,10 @@
++#------------------------------------------------------------------------------
++# SPDX-License-Identifier: Apache-2.0
++# SPDX-FileType: SOURCE
++#------------------------------------------------------------------------------
++# rr25: the os25 CPU with a larger branch predictor for big translated programs.
++FAMILY=os25
++. "$SCRIPT_DIR/configs/os25.cfg"
++BTB_SETS=1024
++GSHARE_BYTES=4096
++RR25_TIMING=1
+diff --git a/src/fpga/vendor/vexriscv/generate_vexii.sh b/src/fpga/vendor/vexriscv/generate_vexii.sh
+index f8ebe37..f3cd6ab 100755
+--- a/src/fpga/vendor/vexriscv/generate_vexii.sh
++++ b/src/fpga/vendor/vexriscv/generate_vexii.sh
+@@ -231,7 +231,7 @@ fi
+ # return-stack repair, and narrower data-cache hazard handling. Private copy,
+ # as above, so every other variant generates from unchanged source.
+ if [ "$OS25_FRONTEND_LSU" = 1 ]; then
+-    [ "$VARIANT" = os25 ] || { echo "Front-end/LSU overlay is qualified only for os25" >&2; exit 1; }
++    [ "$FAMILY" = os25 ] || { echo "Front-end/LSU overlay is qualified only for os25" >&2; exit 1; }
+     GENERATION_DIR=$(mktemp -d "$SCRIPT_DIR/.os25-frontend-lsu.XXXXXXXX")
+     cleanup_os25_source() { rm -rf -- "$GENERATION_DIR"; }
+     trap cleanup_os25_source EXIT
+@@ -390,6 +390,13 @@ if [ "$LSU_WRITE_REG" = 1 ]; then
+     perl "$SCRIPT_DIR/retime_dcache_writes.pl" "$OUTPUT"
+ fi
+ 
++# The os25 timing patch by content, for other predictor sizes. The netlist
++# before the patch stays next to it for the equivalence check.
++if [ "${RR25_TIMING:-0}" = 1 ]; then
++    cp "$OUTPUT" "$VEXII_DIR/VexiiRiscv_${VARIANT}_ref.v"
++    python3 -I "$SCRIPT_DIR/rr25_timing.py" "$OUTPUT" "$SCRIPT_DIR/os25-timing.patch"
++fi
++
+ # Keep this final: its hash guard includes every preceding qualified helper.
+ # Failure leaves the previous published CPU intact, as with the other passes.
+ if [ "$OS30_FP_RS3_GROUPED" = 1 ]; then
+diff --git a/src/fpga/vendor/vexriscv/rr25_timing.py b/src/fpga/vendor/vexriscv/rr25_timing.py
+new file mode 100644
+index 0000000..ab4345e
+--- /dev/null
++++ b/src/fpga/vendor/vexriscv/rr25_timing.py
+@@ -0,0 +1,42 @@
++#!/usr/bin/env python3
++# SPDX-License-Identifier: Apache-2.0
++"""Apply os25-timing.patch by content, for any GShare index width.
++
++usage: rr25_timing.py <netlist> <os25-timing.patch>. Every replaced text must
++occur exactly once, or nothing is written. The patch is written for an 11-bit
++index (PC[12:2] reversed, XOR history[10:0]); the 12-bit history is zero
++extended for a wider one. With 11 bits the output equals the pinned os25 one.
++"""
++import re, sys
++net, patch = sys.argv[1:3]
++src = open(net).read()
++w = int(re.search(r'wire\s+\[(\d+):0\]\s+fetch_logic_ctrls_0_down_GSharePlugin_logic_HASH;', src)[1]) + 1
++hw = int(re.search(r'reg\s+\[(\d+):0\]\s+HistoryPlugin_logic_onFetch_value;', src)[1]) + 1
++if hw != 12 or not 11 <= w <= 13: raise SystemExit(f'unsupported predictor: index {w}, history {hw}')
++h, top = min(w, hw), w + 1
++def breite(t):
++    if w == 11 or 'os25_gshare' not in t: return t
++    t = t.replace('PC[12:2]', f'PC[{top}:2]').replace('[12:2]', f'[{top}:2]')
++    t = t.replace('history[10:0]', f'history[{h-1}:0]').replace('onFetch_value[10:0]', f'onFetch_value[{h-1}:0]')
++    t = t.replace('BRANCH_HISTORY[10:0]', f'BRANCH_HISTORY[{h-1}:0]').replace('BRANCH_HISTORY[9:0]', f'BRANCH_HISTORY[{h-2}:0]')
++    t = t.replace('wire [10:0] os25_gshare_hist', f'wire [{h-1}:0] os25_gshare_hist').replace('wire [10:0] os25_gshare_hash', f'wire [{w-1}:0] os25_gshare_hash')
++    t, n = re.subn(r'(os25_gshare_pc_\w+)\[12\]\}', lambda m: ', '.join(f'{m[1]}[{i}]' for i in range(12, top + 1)) + '}', t)
++    if w > h: t = re.sub(r'\^ (os25_gshare_hist_\w+);', lambda m: f"^ {{{w-h}'b0, {m[1]}}};", t)
++    if n != 3 or t.count(f'[{h-2}:0]') != 1: raise SystemExit('predictor hunk changed')
++    return t
++hunks = []
++for l in open(patch):
++    if l.startswith('@@'): hunks.append(([], []))
++    elif not hunks: continue
++    elif l[0] == '-': hunks[-1][0].append(l[1:])
++    elif l[0] == '+': hunks[-1][1].append(l[1:])
++    else: raise SystemExit('context lines not expected')
++for n, (old, new) in enumerate(hunks):
++    old, new = ''.join(old), breite(''.join(new))
++    if not old:            # the compressed-register tests go in front of the RVC decoder
++        old = '  assign AlignerPlugin_logic_feeder_lanes_0_isRvc = '; new += old
++    k = src.count(old)
++    if k != 1: raise SystemExit(f'hunk {n}: {k} matches: {old.strip()[:160]}')
++    src = src.replace(old, new)
++open(net, 'w').write(src)
++print(f'os25 timing: {len(hunks)} hunks, {w}-bit predictor index')

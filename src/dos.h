@@ -40,6 +40,7 @@ extern int dos_ende, dos_code;
 extern int bild_modus, bild_b, bild_h;              /* 0x13 oder VESA-Nummer */
 extern u32 bild_start;                              /* Versatz des sichtbaren Bildes im Bildspeicher */
 extern u8 *vram; extern int vesa_bank;
+extern u32 ganz_q; extern int ganz_stand; extern void (*ganz_holen)(u8 *ziel); void ganz_fest(void);      /* Menuebild ohne Kopie, s. vesa_ganz */
 #define VRAM_GROSS 0x100000u
 /* hw.c */
 void hw_init(void);

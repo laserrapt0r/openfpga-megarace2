@@ -51,6 +51,7 @@ Spieldateien. Das soll so bleiben, auch wenn es Tempo kostet.
 
 ## Was man wissen muss
 
+- **Ausgabe** (seit 0.3.0): Menüs 640 x 480, Rennen und Videos 640 x 400 (`umschalten` in `pocket/bild.c`). 400 Zeilen auf 480 zu verteilen machte jede fünfte Zeile doppelt so hoch, und mit den CRT-Filtern des Pocket wurde das Bild kleiner. Den Skaliererplatz 5 für 640 x 400 gibt es nur im eigenen Bitstream (`fpga/`), er gehört mit `os.bin` und `video.json` zusammen. Über die Core-Einstellung „Races and videos“ gibt es auch Rennen und Videos mit 480 Zeilen: `interact.json` schreibt 0xF700000C, das Programm liest es bei jedem Bild als 0x4000006C (Maustempo-Register, sonst unbenutzt). `of_interact_get` geht nicht, sein Speicherbereich ist in diesem Bitstream nicht an das Menü angeschlossen.
 - **Bild:** Menüs in VESA 0x101 (640 x 480), Videos und Rennen in Ebenen mit 320 x 400 („Hoch“) oder 320 x 200
   („Niedrig“, erkennbar an der Zeilenverdopplung in CRTC 9).
 - **Palette:** Beim Seitenwechsel sagt 0x493DCC == 2, dass zu dieser Seite noch eine Palette kommt. Das Bild wird erst
@@ -109,6 +110,10 @@ Spieldateien. Das soll so bleiben, auch wenn es Tempo kostet.
 - **Start und Vorspann:** Der Starter `MEGARACE.EXE` ruft `M.EXE` zuerst ohne Zusatz auf und nur nach Rückgabewert 100 mit `GAME`; mit `GAME` entfällt der Vorspann. Der Core macht es seit 0.2.14 genauso (`dos_code`).
   Davor misst das Spiel mit `TEST25.UBB`, ob es 25 Bilder/s schafft (kein Bild über 45 ms, 5 s lang), und nimmt sonst `INTRO12.UBB`. `spiel_vorbereiten` lockert die Grenze und beendet den Test nach dem ersten Bild. Prüfläufe müssen den Vorspann mit START ab etwa 8,5 s überspringen.
 - **Fahrzeugauswahl:** Der Wagen dreht sich je Bild um einen festen Schritt; das Spiel wartet je Bild mindestens fünf Uhrschritte (25 ms, also höchstens 40 Bilder/s). Langsamere Bilder heißen langsamere Drehung.
+- **Menübild ohne Kopie** (seit 0.3.0): Die Grafikeinheit liest das fertige Menübild direkt aus dem Speicher des Spiels (`ganz_q`), das Spiel läuft erst weiter, wenn sie fertig ist. Der Bildspeicher bleibt solange veraltet; braucht ihn doch jemand, holt `ganz_fest` den Inhalt aus dem gezeigten Bild zurück (`-DGANZ_PRUEF` vergleicht Byte für Byte).
+  Fahrzeugauswahl im Taktmodell: vorher 28,7 ms je Bild, jetzt 25,0 (Obergrenze des Spiels), auch mit angenommenen 5 ms für die Grafikeinheit (`-DGPU_US=5000`). Hauptmenü 24,5 und 17 ms.
+- **Pausen des Spiels:** 0x40EE3E wartet fest nach der Uhr (je rund 0,45 s am Anfang und Ende eines Rennens), 0x4002FF auf das Loslassen aller Tasten. Das sind keine Ruckler. Die Videos wechseln im Takt der Tonpuffer (3 oder 4 zu 23,2 ms je Bild).
+- **Bildabstände auswerten:** 0x4A37D0 gehört in der BILDLOG-Zeile zum Abstand vor diesem Bild, nicht zu dem danach. Im Taktmodell kommen damit je Fahrt (300 bis 1900 Bilder, viele Dreher) 1 bis 4 Bilder mehr als 15 ms zu spät.
 - **Fenster der Grafikkarte:** Nach `vesa_ganz` wird das Fenster bei A0000 nicht mitgezogen (`fenster_alt`), erst der nächste Bankaufruf holt es. Nur geänderte Zeilen zu schreiben war langsamer (31 statt 35 Bilder/s).
 - **Dateivorrat** (`vorrat[]` in `src/platte.c`, seit 0.2.10): Bei jedem Menüpunkt unter dem Mauszeiger öffnet das Spiel seine `MENUn.SPR` neu (234 bis 583 KB entpackt). Entpackte Dateien ab 16 KB bleiben deshalb in Bildpuffern des Filmvorrats liegen
   (`vorab_leihen`, höchstens 64 Puffer), der am längsten unbenutzte Inhalt weicht zuerst. Sobald der Film im Voraus entpackt wird, räumt `platte_raeumen` alles; noch offene Dateien ziehen in eigenen Speicher um.

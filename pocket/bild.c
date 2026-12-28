@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* bild.c - fertiges Bild ueber die Grafikeinheit zeigen: Sie kopiert, verdoppelt und wechselt das Bild selbst, die CPU rechnet derweil
- * weiter. Ausgabe immer 640x480 mit 256 Farben; 320 Spalten werden verdoppelt, 200 oder 400 Zeilen auf 480 verteilt. */
+ * weiter. Ausgabe mit 256 Farben: Menues 640x480, Rennen und Videos 640x400, auf Wunsch 640x480 (320 Spalten verdoppelt, 200 Zeilen auch). So steht jede Zeile des Spiels
+ * gleich oft da, und die Bildfilter des Pocket vergroessern sie ganzzahlig. Den Platz fuer 640x400 gibt es nur im eigenen Bitstream (fpga/) */
 #include "of.h"
 typedef unsigned u32;
 #include "of_gpu.h"
@@ -58,9 +59,17 @@ static void sicherer_zeitpunkt(void){
     for (unsigned t0 = of_time_us(); of_time_us() - t0 < 30000; ) { bildtakt(&n, &v); unsigned p = of_time_us() - v; if (p >= 1200 && p < durchgang - 900 && (int)(n - farben_frei) >= 0) return; }
     bildtakt(&n, &v); if (n == n0) steht = n; }
 #endif
+/* Zeilenzahl der Ausgabe wechseln: Das System leert dabei alle drei Bildspeicher. Erst wenn wirklich ein Bild der anderen Art kommt; kurze Moduswechsel ohne Bild stoeren so nicht */
+static int zeilen = 480, gezeigt = -1;
+/* Einstellung "Races and videos" im Core-Menue des Pocket (interact.json, Adresse 0xF700000C): 0 = 400 Zeilen, sonst 480. of_interact_get taugt dafuer
+ * nicht: Es liest einen Bereich im SDRAM, den dieser Bitstream nicht aus dem Menue beschreibt. Das Register ist fuer das Maustempo gedacht, das hier niemand nutzt */
+#define EINST_ZEILEN (*(volatile unsigned *)0x4000006C)
+static int umschalten(int h, unsigned marke){
+    int n = h == 480 || EINST_ZEILEN ? 480 : 400; if (n == zeilen) return 0; of_gpu_wait(marke);
+    of_video_mode_t m = { .width = 640, .height = (uint16_t)n, .stride = 640, .color_mode = OF_VIDEO_MODE_8BIT }; if (of_video_set_mode(&m)) return 0; zeilen = n; return 1; }
 /* Zeilen von bis mitte des Bildes stehen nicht bei q, sondern ab d, die von mitte bis bis ab d2 */
 void gpu_zeigen(const unsigned char *q, int b, int h, const unsigned char *d, int von, int mitte, const unsigned char *d2, int bis, const unsigned *pal){
-    static int platz = -1; static unsigned marke; if (platz < 0) of_gpu_init();
+    static int platz = -1; static unsigned marke; static int da; if (!da) of_gpu_init(), da = 1; if (umschalten(h, marke)) platz = -1;
     abstand(); bild_holt();
 #if BILDZEILEN
     { static unsigned z; if (!(z++ & 63)) of_video_set_refresh_vtotal(BILDZEILEN); }      /* immer derselbe Wert. Wiederholt, weil das System ihn am Dock auf 525 kuerzt und so behaelt */
@@ -68,10 +77,10 @@ void gpu_zeigen(const unsigned char *q, int b, int h, const unsigned char *d, in
     platz = of_video_acquire_next(platz, marke); unsigned char *z = of_video_buffer_addr(platz); if (d) { of_cache_flush_range((void *)(uintptr_t)q, (uint32_t)(b * von)); of_cache_flush_range((void *)(uintptr_t)d, (uint32_t)(b * (mitte - von))); if (bis > mitte) of_cache_flush_range((void *)(uintptr_t)d2, (uint32_t)(b * (bis - mitte))); of_cache_flush_range((void *)(uintptr_t)(q + b * bis), (uint32_t)(b * (h - bis))); d -= b * von; d2 -= b * mitte; } else { of_cache_flush_range((void *)(uintptr_t)q, (uint32_t)(b * h)); von = mitte = bis = 0; }
     GPU_TEX_FLUSH = 1;
     /* je Zeile ein Stueck, bei 640 Spalten zwei zu 320: die Quelle darf hoechstens 512 breit sein */
-    unsigned schritt = (unsigned)h * 65536 / 480, a = 0; int m = b == 640 ? 2 : 1, n = 640 / m;
-    for (int y = 0; y < 480 * m; y += 4) { _gpu_stream_reserve_words(5 + 28); u32 *p = _gpu_ring_claim(); p[0] = (u32)GPU_CMD_DRAW_PARAM_SPAN_LIST << 24 | (4 + 28); p[1] = 4u << 28; p[2] = 256; p[3] = 511; p[4] = 1; p += 5;
+    unsigned schritt = (unsigned)h * 65536 / (unsigned)zeilen, a = 0; int m = b == 640 ? 2 : 1, n = 640 / m;
+    for (int y = 0; y < zeilen * m; y += 4) { _gpu_stream_reserve_words(5 + 28); u32 *p = _gpu_ring_claim(); p[0] = (u32)GPU_CMD_DRAW_PARAM_SPAN_LIST << 24 | (4 + 28); p[1] = 4u << 28; p[2] = 256; p[3] = 511; p[4] = 1; p += 5;
         for (int i = 0; i < 4; i++, p += 7, z += n) { int x = (y + i) & (m - 1), zl = (int)(a >> 16); const unsigned char *f = zl < von || zl >= bis ? q : zl < mitte ? d : d2; p[0] = (u32)(uintptr_t)z; p[1] = (u32)(uintptr_t)f + (u32)zl * (u32)b + (u32)(x * n); p[2] = (u32)n; p[3] = p[4] = 0; p[5] = m == 2 ? 65536 : 32768; p[6] = 0; if (x == m - 1) a += schritt; } _gpu_ring_commit(5 + 28); }
-    fertig[1] = fertig[0]; fertig[0] = of_gpu_fence();
+    gezeigt = platz; fertig[1] = fertig[0]; fertig[0] = of_gpu_fence();
     if (pal) { of_gpu_kick(); warte_gpu(fertig[0]); sicherer_zeitpunkt(); }
     marke = of_gpu_flip_to(platz); of_gpu_kick(); if (pal) of_gpu_wait(marke);
 #ifdef BILDTEST
@@ -82,6 +91,8 @@ void gpu_zeigen(const unsigned char *q, int b, int h, const unsigned char *d, in
     kick[1] = kick[0]; kick[0] = of_time_us();
 #endif
 }
+/* das zuletzt gezeigte Menuebild (640 x 480, unveraendert uebernommen) aus dem Bildspeicher des Systems zurueckholen */
+void gpu_bild_holen(unsigned char *z){ if (gezeigt < 0 || zeilen != 480) return; of_gpu_wait(fertig[0]); unsigned char *q = of_video_buffer_addr(gezeigt); of_cache_inval_range(q, 640 * 480); __builtin_memcpy(z, q, 640 * 480); }
 /* warten, bis die Grafikeinheit das letzte (0) oder das vorletzte Bild (1) gelesen hat */
 void gpu_gelesen(int v){
 #ifdef GPU_US

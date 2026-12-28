@@ -10,7 +10,7 @@
 #include <stdlib.h>
 #include <stdarg.h>
 #include <unistd.h>
-#define VERSION "0.2.20"
+#define VERSION "0.3.0"
 static u8 gast[GAST_ALLES] __attribute__((aligned(4096))), bildspeicher[VRAM_GROSS] __attribute__((aligned(64)));
 #ifdef FEST
 u32 plat_us(void);
@@ -80,8 +80,10 @@ static void oeffnen(void){ char n[48]; int da = 0; for (unsigned i = 0; i < size
 
 /* ---- Bild: Menues 640x480; Videos und Rennen 320x400, verdoppelt und auf 480 Zeilen verteilt */
 void gpu_zeigen(const u8 *q, int b, int h, const u8 *d, int von, int mitte, const u8 *d2, int bis, const unsigned *pal); void gpu_gelesen(int vorletztes); void gpu_palette(const unsigned *pal);        /* bild.c */
+void gpu_bild_holen(unsigned char *z);
 static const unsigned *farben(void){ static unsigned p[256]; dac_neu = 0; for (int i = 0; i < 256; i++) { const u8 *d = dac + 3 * i; p[i] = (u32)(d[0] << 2 | d[0] >> 4) << 16 | (u32)(d[1] << 2 | d[1] >> 4) << 8 | (u32)(d[2] << 2 | d[2] >> 4); } return p; }
 static void palette(void){ gpu_palette(farben()); }
+static int menue_liest;                     /* die Grafikeinheit liest das Menuebild direkt aus dem Speicher des Spiels */
 static void zeigen(void){
 #ifdef PROTOKOLL
     { static u32 l; u32 t = plat_us(); if (l && t - l > 75000) plat_log("[%u ms] LUECKE %u ms\n", (unsigned)(t / 1000), (unsigned)((t - l) / 1000)); l = t; }
@@ -98,7 +100,8 @@ static void zeigen(void){
 #endif
     schirm = bild_start; const unsigned *pal = dac_neu ? farben() : 0;      /* Bild und Palette gelten ab demselben Ruecklauf, s. bild.c */
     if (bild.offen && bild.z - bild_start < 128000) { u32 von = (bild.z - bild_start) / 320, m = von + bild.n / 320; bild.gezeigt = 1; gpu_zeigen(vram + bild_start, bild_b, bild_h, gm + bild.s, (int)von, (int)m, gm + bild.s2, (int)(m + bild.n2 / 320), pal); }
-    else gpu_zeigen(vram + bild_start, bild_b, bild_h, 0, 0, 0, 0, 0, pal);
+    else if (ganz_stand == 1) { gpu_zeigen(gm + ganz_q, 640, 480, 0, 0, 0, 0, 0, pal); ganz_stand = 2; menue_liest = 1; }
+    else { ganz_fest(); gpu_zeigen(vram + bild_start, bild_b, bild_h, 0, 0, 0, 0, 0, pal); }
     bild_zahl++; }
 
 /* ---- Knoepfe: im Menue Zeiger, in Rennen und Videos Tasten */
@@ -167,7 +170,7 @@ static void messen(u32 t){ static u32 ts, sc0, b0, w0, l0, k0, s0, z0; if (t - t
 #endif
 
 int main(void){
-    of_audio_init(); ring = of_audio_free(); gm = gast; vram = bildspeicher; bild_warten = gpu_gelesen; oeffnen();
+    of_audio_init(); ring = of_audio_free(); gm = gast; vram = bildspeicher; bild_warten = gpu_gelesen; ganz_holen = gpu_bild_holen; oeffnen();
     int e = platte_start(); if (e) { static const char *const W[] = { "", "The .gog file is missing or not the MegaRace II CD image.", "The .zip file is missing or not readable.", "The .zip file has no matching M.EXE (GOG version 1.01)." }; static char t[900];
         snprintf(t, sizeof t, "  MegaRace II core " VERSION " - game files needed\n\n  %s\n\n  This core contains no game data. From your own copy of\n  the game (GOG.com) put two files on the SD card, in\n  /Assets/megarace2/common/ :\n\n    megarace2-XX.gog  the CD image MEGARACE2.gog\n    megarace2-XX.zip  the other files, zipped:\n                      M.EXE, *.INI, *.DIG, *.HLZ,\n                      *.DAT, CARS, DATA640, MUSIC, OBJS,\n                      RESO, SFX, SOURIS, TEXTE\n\n  XX is de, en or fr, the entry chosen at the start.", W[e]); halt(t); }
     sichern_laden(); platte_vorgabe(); of_file_set_idle_hook(beim_lesen);
@@ -203,6 +206,7 @@ int main(void){
                  /* das Spiel wartet auf den Bildtakt: Zeit fuer den Vorrat */
             vorab_pumpen(); static int ruhig;
             int wn = wartet_nur(cpu.ip); if (ruhig && wn && !kurz && !war && hw_frei_us() >= 1200) schlafen(); else ruhig = 0;      /* ruhig: Der letzte Durchgang hat nur gewartet */
+            if (menue_liest) gpu_gelesen(0), menue_liest = 0; else if (ganz_stand == 1) ganz_fest();      /* bevor das Spiel sein Menuebild wieder beschreibt */
             u32 frei; int stueck = kurz || war || ruhig || hw_taste_wartet() ? 16 : (frei = hw_frei_us()) > 3500 ? 3000 : frei > 1800 ? 2000 : 1000; war = kurz;      /* war: Unterbrechung aus der Wartezeit heraus, danach gleich wieder an den Vorrat */
 #ifdef MESSEN
             u32 t0 = plat_us(); int w = cpu.ip - 0x412149 < 8; static u32 bz; jit_lauf(stueck); u32 t = plat_us(); spaet(); if (bz != bild_zahl) { luecke(t); bz = bild_zahl; soll_us += r32(D(0x4A37D0)) * 625 / 32; } if (w && cpu.ip - 0x412149 < 8) warte_us += t - t0; messen(t);

@@ -84,16 +84,31 @@ int bild_modus = 3, bild_b, bild_h, bild_neu, bild_seite; static int planar;
 void bild_planar(int hoch){ if (bild_modus != 0x13) return; planar = 1; bild_h = hoch ? 400 : 200; } u32 bild_start; u8 *vram; int vesa_bank; static u32 vesa_zeile;
 static const struct { u16 nr, b, h; } vm[] = { { 0x100, 640, 400 }, { 0x101, 640, 480 }, { 0, 0, 0 } };
 static int fenster_alt;
-static void modus(int m){ plat_log("Bildmodus %x (n=%llu)\n", m, (unsigned long long)cpu.n); int nr = m & 0x1FF; if (fenster_alt) { fenster_alt = 0; memcpy(gm + 0xA0000, vram, 0x10000); } bild_start = 0; vesa_bank = 0; bild_vergessen();
+/* Menuebild ohne Kopie: Kann die Plattform es direkt aus dem Speicher des Spiels zeigen (ganz_holen gesetzt), bleibt der Bildspeicher vorerst veraltet. ganz_stand 1: Das Bild steht bei ganz_q und muss
+ * gezeigt sein, bevor das Spiel weiterlaeuft; 2: gezeigt. Braucht doch jemand den Bildspeicher, holt ganz_fest den Inhalt nach, notfalls aus dem gezeigten Bild: ganz_q kann das Spiel laengst ueberschrieben haben */
+u32 ganz_q; int ganz_stand; void (*ganz_holen)(u8 *ziel);
+#ifdef GANZ_PRUEF
+static u8 ganz_kopie[640 * 480];
+#endif
+void ganz_fest(void){ if (ganz_stand == 1) memcpy(vram, gm + ganz_q, 640 * 480); else if (ganz_stand) ganz_holen(vram);
+#ifdef GANZ_PRUEF                           /* Pruefbau: Kommt aus dem gezeigten Bild wirklich zurueck, was das Spiel hingelegt hatte? */
+    if (ganz_stand) { static u32 n; u32 m = 0; for (u32 i = 0; i < 640 * 480; i++) m += vram[i] != ganz_kopie[i]; plat_log("GANZ %u von Stand %d nachgeholt, %u Byte anders\n", (unsigned)++n, ganz_stand, (unsigned)m); }
+#endif
+    ganz_stand = 0; }
+static void modus(int m){ plat_log("Bildmodus %x (n=%llu)\n", m, (unsigned long long)cpu.n); int nr = m & 0x1FF; ganz_fest(); if (fenster_alt) { fenster_alt = 0; memcpy(gm + 0xA0000, vram, 0x10000); } bild_start = 0; vesa_bank = 0; bild_vergessen();
     if (!(m & 0x8000) && !(m < 256 && m & 0x80)) { memset(vram, 0, VRAM_GROSS); memset(gm + 0xA0000, 0, 0x10000); }
     planar = 0; hw_modus(); if (m < 256) { bild_modus = m & 0x7F; bild_b = bild_modus == 0x13 ? 320 : 640; bild_h = bild_modus == 0x13 ? 200 : 400; gm[0x449] = (u8)bild_modus; return; }
     for (int i = 0; vm[i].nr; i++) if (vm[i].nr == nr) { bild_modus = nr; bild_b = vm[i].b; bild_h = vm[i].h; vesa_zeile = vm[i].b; } }
 /* Das Fenster bei A0000 ist gewoehnlicher Speicher; beim Umschalten wird es weggeschrieben und neu geholt */
 /* Nach vesa_ganz ist das Fenster veraltet (fenster_alt) und wird erst beim naechsten Bankaufruf geholt: Das Spiel ruft ihn vor jedem Zugriff, auch fuer die eingestellte Bank */
-static void bank(int b){ if ((u32)b >= VRAM_GROSS >> 16) return; if (b == vesa_bank && !fenster_alt) return;
+static void bank(int b){ if ((u32)b >= VRAM_GROSS >> 16) return; if (b == vesa_bank && !fenster_alt) return; ganz_fest();
     if (!fenster_alt) memcpy(vram + ((u32)vesa_bank << 16), gm + 0xA0000, 0x10000); memcpy(gm + 0xA0000, vram + ((u32)b << 16), 0x10000); fenster_alt = 0; if (b != vesa_bank) bild_neu = 1; vesa_bank = b; }
 /* ganzes Bild ab q nach Bank 0 und folgende, danach ist Bank 0 eingestellt */
-void vesa_ganz(u32 q){ u32 n = 640 * 480; if (q >= GAST_ALLES - n || bild_modus < 0x100) return; memcpy(vram, gm + q, n); vesa_bank = 0; fenster_alt = 1; }
+void vesa_ganz(u32 q){ u32 n = 640 * 480; if (q >= GAST_ALLES - n || bild_modus < 0x100) return;
+#ifdef GANZ_PRUEF
+    memcpy(ganz_kopie, gm + q, n);
+#endif
+    if (ganz_holen && bild_h == 480) ganz_q = q, ganz_stand = 1; else memcpy(vram, gm + q, n); vesa_bank = 0; fenster_alt = 1; }
 void vesa_banken(void){ if (bild_modus >= 0x100) { if (!fenster_alt) memcpy(vram + ((u32)vesa_bank << 16), gm + 0xA0000, 0x10000); } else if (bild_modus == 0x13 && !planar) memcpy(vram, gm + 0xA0000, 0x10000); }
 static void vesa(u32 *r, u32 es_di){
     switch (r[AX] & 255) {

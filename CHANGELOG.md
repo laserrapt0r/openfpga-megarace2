@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0 – 2026-12-28
+
+- Races and videos are output with 400 lines instead of 480, so every line of the game has the same height and the picture
+  keeps its size with the Pocket's CRT display modes. Menus stay at 480 lines
+- New core setting *Races and videos*: 400 lines (default) or 480 lines as before
+- Smoother menus: the garage now reaches the 40 frames per second the game allows, and the pointer moves more smoothly
+- Fewer late frames in busy race scenes: the core now has its own FPGA build with a larger branch predictor
+
 ## 0.2.20 – 2026-12-27
 
 - Fixed a permanently black screen when loading a race: a read command that gets lost on the way to the SD card is now

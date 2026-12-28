@@ -42,6 +42,8 @@ Controls
   Docked: the triggers accelerate and brake.
   The button layout expects the game's default keys.
 
+Core Settings > Races and videos: 400 lines (default) or 480 lines.
+
 Settings and saved games are stored in Saves/. The game can only save between two
 races of a championship. All save slots keep the name "No save", because
 naming them needs a keyboard; the picture on the right shows what is in a slot.
@@ -54,8 +56,9 @@ License: GPL-3.0-or-later, (C) 2026 laserrapt0r. Source code:
   https://github.com/laserrapt0r/openfpga-megarace2
 
 Third-party parts
-  os25.rbf_r, loader.bin, os.bin: openfpgaOS, (c) 2026 ThinkElastic, Apache
-  License 2.0, https://github.com/openfpgaOS - full texts in
+  mr25.rbf_r, loader.bin, os.bin: openfpgaOS, (c) 2026 ThinkElastic, Apache
+  License 2.0, https://github.com/openfpgaOS; mr25.rbf_r and os.bin are
+  modified, see fpga/ in the source code - full texts in
   Cores/laserrapt0r.MegaRace2/LICENSE.txt.
   megarace2.elf contains musl libc (MIT), the openfpgaOS SDK runtime
   (Apache-2.0) and libgcc (GPL-3.0-or-later with the GCC Runtime Library

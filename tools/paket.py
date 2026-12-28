@@ -7,7 +7,9 @@ import argparse, hashlib, json, os, re, struct, zipfile
 W = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 AUTOR, KURZ, PLATT, URL = "laserrapt0r", "MegaRace2", "megarace2", "https://github.com/laserrapt0r/openfpga-megarace2"; KERN = AUTOR + "." + KURZ
 SPRACHEN = (("de", "Deutsch"), ("en", "English"), ("fr", "Francais")); IDS = (4, 5)
-RBF = "os25.rbf_r"
+RBF = "mr25.rbf_r"
+# Bitstream und OS aus fpga/, sie gehoeren zusammen (fpga/README.md)
+EIGEN = {"os.bin": "d99c6b89aa7cb9f172ed2b128b63acf5c42e9c91b58d9a9907553552806a4204", RBF: "2b675d9e4bbf5f54a201c366b3fb9aae410c453a01c8dd05ca9b980e81cafcfd"}
 
 # ---- Bilder: vollstaendig hier gezeichnet, keine Grafik aus dem Spiel
 def zeichen():
@@ -35,13 +37,13 @@ def j(o): return (json.dumps(o, indent=4) + "\n").encode()
 def lies(p): return open(p, "rb").read()
 
 def main():
-    a = argparse.ArgumentParser(); a.add_argument("--datum", default="2026-12-27")
+    a = argparse.ArgumentParser(); a.add_argument("--datum", default="2026-12-28")
     a.add_argument("--sdk", default=os.environ.get("OPENFPGA_SDK") or os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "openfpga-breakfree/openfpgaSDK-1.0.0")); a = a.parse_args()
     version = re.search(r'#define VERSION "([^"]+)"', open(W + "/pocket/main.c", encoding="utf-8").read())[1]
     man = {z.split()[1][2:]: z.split()[0] for z in open(a.sdk + "/runtime/MANIFEST") if z.strip() and z[0] != "#"}
     rt = {}
-    for n in ("os.bin", "loader.bin", RBF):
-        rt[n] = lies(a.sdk + "/runtime/pocket/" + n); assert hashlib.md5(rt[n]).hexdigest() == man["pocket/" + n], n
+    rt["loader.bin"] = lies(a.sdk + "/runtime/pocket/loader.bin"); assert hashlib.md5(rt["loader.bin"]).hexdigest() == man["pocket/loader.bin"]
+    for n, summe in EIGEN.items(): rt[n] = lies(W + "/fpga/" + n); assert hashlib.sha256(rt[n]).hexdigest() == summe, n
     slot = lambda i, n, e, **k: dict({"id": i, "name": n, "required": False, "parameters": 0, "extensions": e, "deferload": True}, **k)
     slots = [{"id": 0, "name": "Game", "required": True, "parameters": 275, "extensions": ["json"]}, slot(1, "OS Binary", ["bin"]), slot(2, "OS Config", ["ini"]), slot(3, "Application", ["elf"])]
     slots += [slot(i, n, [n[-3:]]) for i, n in zip(IDS, ("CD image .gog", "Game files .zip"))]
@@ -56,12 +58,15 @@ def main():
         framework={"target_product": "Analogue Pocket", "version_required": "2.2", "sleep_supported": False, "dock": {"supported": True, "analog_output": False}, "hardware": {"link_port": True, "cartridge_adapter": 0}},
         cores=[{"name": RBF[:4], "id": 0, "filename": RBF, "chip32_vm": "loader.bin"}])})
     d[K + "data.json"] = j({"data": dict(M, data_slots=slots)})
-    d[K + "audio.json"] = j({"audio": M}); d[K + "variants.json"] = j({"variants": dict(M, variant_list=[])}); d[K + "interact.json"] = j({"interact": dict(M, variables=[], messages=[])})
+    d[K + "audio.json"] = j({"audio": M}); d[K + "variants.json"] = j({"variants": dict(M, variant_list=[])}); d[K + "interact.json"] = j({"interact": dict(M, variables=[
+        # Namen hoechstens 23 Zeichen; die Adresse liest pocket/bild.c als EINST_ZEILEN
+        {"name": "Races and videos", "id": 1, "type": "list", "enabled": True, "persist": True, "address": "0xF700000C", "defaultval": 0,
+         "options": [{"value": 0, "name": "400 lines (original)"}, {"value": 1, "name": "480 lines"}]}], messages=[])})
     d[K + "input.json"] = j({"input": dict(M, controllers=[{"type": "default", "mappings": [{"id": i, "name": n, "key": ("pad_trig_" if k in "lr" else "pad_btn_") + k} for i, (n, k) in enumerate(
         (("Accelerate / Yes", "a"), ("Brake / Back / No", "b"), ("Next front weapon", "x"), ("Next rear weapon", "y"), ("Fire backward", "l"), ("Fire forward", "r"), ("Pause / Back", "start"), ("Enter", "select")))]}])})
-    # Reihenfolge der Skalierer-Plaetze gibt das OS vor (SDK-Vorlage)
+    # Reihenfolge der Skalierer-Plaetze gibt das OS vor (SDK-Vorlage), Platz 5 ist im eigenen Bitstream 640 x 400 statt 400 x 300
     d[K + "video.json"] = j({"video": dict(M, scaler_modes=[{"width": w, "height": h, "aspect_w": x, "aspect_h": y, "rotation": 0, "mirror": 0} for w, h, x, y in
-        ((320, 240, 4, 3), (320, 200, 4, 3), (320, 224, 10, 7), (320, 256, 5, 4), (320, 288, 10, 9), (400, 300, 4, 3), (256, 240, 4, 3), (640, 480, 4, 3))])})
+        ((320, 240, 4, 3), (320, 200, 4, 3), (320, 224, 10, 7), (320, 256, 5, 4), (320, 288, 10, 9), (640, 400, 4, 3), (256, 240, 4, 3), (640, 480, 4, 3))])})
     d[K + "icon.bin"] = icon; d[K + "loader.bin"] = rt["loader.bin"]; d[K + RBF] = rt[RBF]
     for k, sprache in SPRACHEN: d["Assets/%s/%s/MegaRace II (%s).json" % (PLATT, KERN, sprache)] = j({"instance": dict(M, data_slots=[{"id": i, "filename": n} for i, n in
         ((1, "os.bin"), (2, "megarace2.ini"), (3, "megarace2.elf")) + tuple((i, "megarace2-%s.%s" % (k, e)) for i, e in zip(IDS, ("gog", "zip"))) + ((6, "megarace2.ini"), (7, "megarace2.ini"), (20, "megarace2.ini"), (10, "megarace2-%s.sav" % k),)])})
@@ -75,9 +80,10 @@ def main():
     crlf = lambda t: t.replace("\r\n", "\n").replace("\n", "\r\n").encode()
     d[K + "info.txt"] = d["MEGARACE2_INSTALL.txt"] = crlf(open(W + "/docs/INSTALL.txt", encoding="utf-8").read())
     t = "MegaRace II core for Analogue Pocket: license texts and notices of all parts"
-    for n, p in (("MegaRace II core - LICENSE", W + "/LICENSE"), ("openfpgaOS SDK - LICENSE", a.sdk + "/LICENSE"), ("openfpgaOS SDK - NOTICE", a.sdk + "/NOTICE"), ("openfpgaCore - NOTICE", W + "/docs/openfpgaCore_NOTICE.txt"), ("musl - COPYRIGHT", a.sdk + "/src/sdk/musl/COPYRIGHT"), ("GCC Runtime Library Exception", W + "/docs/GCC_RUNTIME_EXCEPTION.txt")):
+    for n, p in (("MegaRace II core - LICENSE", W + "/LICENSE"), ("openfpgaOS SDK - LICENSE", a.sdk + "/LICENSE"), ("openfpgaOS SDK - NOTICE", a.sdk + "/NOTICE"), ("openfpgaCore - NOTICE", W + "/docs/openfpgaCore_NOTICE.txt"), ("VexiiRiscv and SpinalHDL - LICENSE", W + "/docs/VexiiRiscv_LICENSE.txt"), ("musl - COPYRIGHT", a.sdk + "/src/sdk/musl/COPYRIGHT"), ("GCC Runtime Library Exception", W + "/docs/GCC_RUNTIME_EXCEPTION.txt")):
         t += "\n\n==== %s ====\n\n%s" % (n, open(p, encoding="utf-8", errors="replace").read())
     t += "\n\n==== Cephes ====\n\nmegarace2.elf uses polynomial coefficients for sine, cosine and arctangent from the\nCephes Math Library by Stephen L. Moshier, https://www.netlib.org/cephes/\n"
+    t += "\n\n==== Modified files ====\n\nmr25.rbf_r and os.bin are a modified build of openfpgaCore 1.0.0. The changes are listed in\n%s/tree/main/fpga\n" % URL
     d[K + "LICENSE.txt"] = crlf(t)
     # Obergrenzen des Pocket (Zeichen): Beschreibung 63, Kurzname und Autor 31, Knopfnamen 19
     m = json.loads(d[K + "core.json"])["core"]["metadata"]; assert len(m["description"]) <= 63 and len(m["shortname"]) <= 31 and len(m["author"]) <= 31 and len(m["version"]) <= 31
@@ -87,7 +93,7 @@ def main():
     sp = os.environ.get("SPIEL")
     if sp:
         alles = {n: i for n, i in d.items()}
-        for o in ("src", "pocket", "host", "tools", "docs"):
+        for o in ("src", "pocket", "host", "tools", "docs", "fpga"):
             for n in os.listdir(os.path.join(W, o)): alles[o + "/" + n] = lies(os.path.join(W, o, n))
         fenster = {}
         for n, i in alles.items():

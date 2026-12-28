@@ -11,8 +11,8 @@ Der Core führt das **unveränderte Originalprogramm** von der SD-Karte aus: Er 
 läuft, und beantwortet dessen Aufrufe an DOS, BIOS, VGA, Maus und Soundkarte. **Weder dieses Repository noch die
 Veröffentlichungen enthalten Spieldaten** – man braucht eine eigene Kopie des Spiels.
 
-> **Stand:** Version 0.2.20, spielbar auf dem Analogue Pocket. Vorspann, Menüs, Videos, Rennen auf allen sechs Strecken und
-> Spielstände funktionieren. Eine ganze Meisterschaft wurde noch nicht durchgespielt.
+> **Stand:** Version 0.3.0, spielbar auf dem Analogue Pocket. Vorspann, Menüs, Videos, Rennen auf allen sechs Strecken und
+> Spielstände funktionieren. Das Spiel wurde am Gerät durchgespielt.
 
 ## Installation
 
@@ -78,6 +78,9 @@ Im Setup des Spiels gibt es zwei Grafikstufen, *Niedrig* (voreingestellt) und *H
 Sekunden gemessen, laufen die Rennen in „Hoch“ mit durchschnittlich 22 bis 25 Bildern pro Sekunde im vorgesehenen Tempo; nur in den vollsten
 Szenen von Strecke 4 entsteht Rückstand (im Mittel des Laufs 1,6 %).
 
+Rennen und Videos gibt der Core mit den 400 Zeilen des Spiels aus. *Core Settings > Races and videos* im Menü des Pocket
+stellt auf 480 Zeilen um, in der Hand und am Dock; das gilt sofort und bleibt gespeichert.
+
 Einstellungen und Spielstände liegen im Ordner `Saves` des Pocket. Speichern kann das Spiel nur zwischen zwei Rennen
 einer Meisterschaft. Alle Plätze heißen weiter „Nicht speichern“, weil man zum Benennen eine Tastatur bräuchte; das Bild
 neben der Liste zeigt, was im Platz steckt.
@@ -104,7 +107,7 @@ Nötig sind Docker, Git, eine Shell und Python 3. Im Hauptverzeichnis des Reposi
 ```sh
 tools/setup.sh                      # einmalig: holt das openfpgaOS-SDK, baut das Compiler-Image
 tools/pocket.sh                     # build/megarace2.elf
-python3 -I tools/paket.py           # dist/megarace2-pocket-v0.2.20.zip
+python3 -I tools/paket.py           # dist/megarace2-pocket-v0.3.0.zip
 tools/deploy.sh <SD-Karte> <Spielordner>   # kopiert Paket und eigene Spieldateien auf die Karte
 ```
 
@@ -113,8 +116,8 @@ tools/deploy.sh <SD-Karte> <Spielordner>   # kopiert Paket und eigene Spieldatei
 
 ## Verwendete Projekte
 
-- [openfpgaOS und sein SDK](https://github.com/openfpgaOS/openfpgaSDK) von ThinkElastic (Apache-2.0): FPGA-Bitstream,
-  Betriebssystem und Bibliotheken. Die Veröffentlichung enthält dessen fertige Dateien unverändert; im Bitstream
+- [openfpgaOS und sein SDK](https://github.com/openfpgaOS/openfpgaSDK) von ThinkElastic (Apache-2.0): FPGA-Core,
+  Betriebssystem und Bibliotheken. Die Veröffentlichung enthält einen geänderten Bau, siehe [fpga/README.md](fpga/README.md); im Bitstream
   stecken Teile Dritter, siehe [docs/openfpgaCore_NOTICE.txt](docs/openfpgaCore_NOTICE.txt).
 - [musl](https://musl.libc.org/) (MIT): die C-Bibliothek
 - libgcc (GPL-3.0-or-later mit GCC Runtime Library Exception): Hilfsroutinen des Compilers
