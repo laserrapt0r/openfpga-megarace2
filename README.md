@@ -91,6 +91,11 @@ delete with X. The first press replaces the default name "No save". The name is 
 saved game, load it, change the name and save it to the same slot. Loading replaces the championship in progress, so save
 that first. Replays can be named the same way when you save them after a race.
 
+### Game mechanics
+
+How the opponents behave, how rubber banding works and what the cars and weapons really do is described in
+[Game mechanics](docs/GAME_MECHANICS.md).
+
 ## How it works
 
 The core is an app for [openfpgaOS](https://github.com/openfpgaOS), which provides a 95 MHz RISC-V CPU, a small GPU,

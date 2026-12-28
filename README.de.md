@@ -92,6 +92,11 @@ Um einen vorhandenen Spielstand umzubenennen, lädt man ihn, ändert den Namen u
 ersetzt die laufende Meisterschaft, sie also vorher speichern. Wiedergaben lassen sich beim Speichern nach einem Rennen
 genauso benennen.
 
+### Spielmechanik
+
+Wie sich die Gegner verhalten, wie das Rubber Banding arbeitet und was Wagen und Waffen wirklich bewirken, steht in
+[Spielmechanik](docs/SPIELMECHANIK.md).
+
 ## Funktionsweise
 
 Der Core ist ein Programm für [openfpgaOS](https://github.com/openfpgaOS), das auf dem FPGA des Pocket eine
