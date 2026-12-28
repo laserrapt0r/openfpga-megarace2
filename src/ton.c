@@ -18,4 +18,5 @@ int vdi(int n, u32 *r, u32 es, u32 ds){
         n_block = b >> ((fmt & 1) + (fmt >> 1)); dauer = n_block * 1000000u / rate; rest = 0; t_block = plat_us(); w16(DST + 8, 0); an = 1; plat_log("Ton: %u Hz, Format %d, %u Werte je Haelfte\n", (unsigned)rate, fmt, (unsigned)n_block); block(); return 1; }
     case 0x402: an = 0; w16(DST + 8, 0xFFFF); return 1; case 0x400: case 0x405: return 1; }
     plat_log("Tontreiber %x\n", (unsigned)f); return 1; }
+void ton_aus(void){ an = 0; }                       /* das Programm wird neu geladen */
 void ton_takt(void){ if (!an) return; u32 t = plat_us(); if (t - t_block < dauer) return; t_block += dauer; if (t - t_block > 200000) t_block = t; w16(DST + 8, r16(DST + 8) ^ 1); block(); }

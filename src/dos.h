@@ -51,20 +51,29 @@ void hw_poll(void);                                 /* Zeitgeber nachfuehren, fa
 void hw_warten(void);
 u32  io_in(u32 p, int z);
 void io_out(u32 p, u32 v, int z);
-void hw_taste(int scan, int an);                    /* 0x100 = E0-Vorsatz */
+int  hw_taste(int scan, int an, int zeichen);       /* 0x100 = E0-Vorsatz; zeichen fuer das BIOS: 0 = nach dessen Tabelle, 1 = keins. 0 = Schlange voll */
+int  hw_taste_von(int wer, int scan, int an, int zeichen);      /* dasselbe fuer mehrere Quellen: 1 Knoepfe, 2 USB-Tastatur */
+int  hw_taste_leer(void);
+void tastatur(int da, const u32 *keys, u32 mod);    /* USB-Tastatur, s. tastatur.c */
 int  bios_taste(int weg);
 void bios_ablegen(u32 v);                         /* Scancode << 8 | Zeichen in den Tastenpuffer */
 int  taste_zu(int zeichen);
+/* Schalter aus dem Core-Menue (Bits 4 bis 18 der Einstellung, Namen in tools/paket.py) */
+enum { CH_TEMPO = 1 << 4, CH_KARTE = 1 << 5, CH_ABBRUCH = 1 << 6, CH_RUNDEN = 15 << 8, CH_GELD = 1 << 12, CH_GELD_IMMER = 1 << 13, CH_HEIL = 1 << 14, CH_MUNITION = 1 << 15, CH_STRECKE = 7 << 16, CH_ALLE = 0x7FF70 };
+void spiel_cheats(u32 einst);
 int  spiel_ruecklauf_egal(void);   /* das Spiel wartet nur wegen der Palette auf den Ruecklauf; das erledigt hier die Bildausgabe */
 extern int spiel_frage;      /* Das Spiel zeigt eine Rueckfrage und wartet auf die Taste */
 void spiel_wartet(void);
+int  spiel_sprache(void);         /* 'd', 'e' oder 'f' */
 int  spiel_ja(void);              /* Taste, mit der das Spiel seine Rueckfragen bejaht (je nach Sprache) */
 void spiel_fragt(void);           /* INT 21 AH=0B: Kommt die Abfrage aus einem Namensfeld? */
 int  spiel_name_offen(void);      /* ein Menue mit Namensfeld (Spielstaende, Wiedergaben) nimmt gerade Zeichen an */
-void spiel_name(int was);         /* -1/1 letzten Buchstaben wechseln, 2 anhaengen, 0 loeschen */
+int  spiel_name_zeiger(void);     /* 2 auf dem gewaehlten Namen, 1 sonst in der Liste, 0 woanders */
+void spiel_name(int was);         /* -1/1 letzten Buchstaben wechseln, 2 anhaengen, 0 loeschen, 3 nur den Vorgabenamen leerer Plaetze loeschen */
 void bios_int9(void);
-extern u8 dac[768]; extern int dac_neu, pal_folgt;       /* pal_folgt: zur eben umgeschalteten Seite kommt gleich noch eine Palette */
-extern int maus_x, maus_y, maus_k, maus_dx, maus_dy;
+extern u8 dac[768]; extern int dac_neu, pal_folgt; extern u32 pal_nr;      /* pal_nr zaehlt die gesetzten Paletten; pal_folgt: zur eben umgeschalteten Seite kommt gleich noch eine Palette */
+extern int maus_x, maus_y, maus_k, maus_dx, maus_dy; extern u32 maus_zeit;      /* maus_zeit: letzte Abfrage der Bewegung */
+u32 dos_uhr(void);
 extern int bild_neu, bild_seite;                 /* etwas gezeichnet; andere Seite sichtbar */
 /* spiel.c */
 extern u32 dv;                                      /* Abstand der Daten von der deutschen Fassung */
@@ -78,7 +87,7 @@ extern u32 bild_zahl; extern int vorab_eilig; extern struct vorab_zahlen { u32 b
 int vorab_schritt(int eilig); void vorab_pumpen(void); void vorab_fertig(void); void vorab_vergessen(void); int vorab_holen(u32 *z); void vorab_ab(void); int vorab_puffer(int warten, u32 *a); void vorab_frei(u32 a); int vorab_puffer_da(u32 a); int vorab_stand(void); int vorab_laeuft(void); extern u32 vorab_gehalten; void vorab_ab_bei(u32 a);
 /* ton.c */
 int  vdi(int n, u32 *r, u32 es, u32 ds);
-void ton_takt(void);
+void ton_takt(void); void ton_aus(void);
 /* Plattform */
 void plat_ton(const u8 *p, u32 n, u32 rate, int fmt);   /* n Werte je Kanal; fmt: 1 = Stereo, 2 = 16 Bit mit Vorzeichen, sonst 8 Bit ohne */
 u32  plat_us(void);

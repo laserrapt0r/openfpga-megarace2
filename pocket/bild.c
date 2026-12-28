@@ -7,6 +7,9 @@ typedef unsigned u32;
 #include "of_gpu.h"
 #include "of_cache.h"
 #include "of_video.h"
+#ifdef BLITZPRUEF
+#include "blitz.h"
+#endif
 #ifdef GPU_US
 static unsigned kick[2];
 #endif
@@ -32,10 +35,16 @@ static void warte_gpu(unsigned m){
 #endif
     of_gpu_wait(m); }
 /* Eine Palette gilt ab dem naechsten Ruecklauf. Kommt vorher noch eine, legt das System sie erst danach auf, sie gilt also einen Ruecklauf spaeter */
-static unsigned farben_frei; static int farben_doppelt;      /* ab diesem Ruecklauf ist der Weg fuer die naechste Palette frei */
-static void farben_setzen(const unsigned *pal, unsigned nr){ (void)nr; unsigned n, seit; bildtakt(&n, &seit); if ((int)(n - farben_frei) >= 0) farben_frei = n + 1, farben_doppelt = 0; else if (!farben_doppelt) farben_frei++, farben_doppelt = 1;
+static unsigned farben_frei;      /* ab diesem Ruecklauf ist der Weg fuer die naechste Palette frei */
+#ifdef BLITZPRUEF
+static int bz_mit;
+#endif
+static void farben_setzen(const unsigned *pal, unsigned nr){ (void)nr; unsigned n, seit; bildtakt(&n, &seit); farben_frei = (int)(n - farben_frei) >= 0 ? n + 1 : n + 2;
 #ifdef BILDTEST
     bt_palette(nr, of_time_us());
+#endif
+#ifdef BLITZPRUEF
+    bz_palette(pal, bz_mit ? "BP" : "P");
 #endif
     of_video_palette_bulk(pal, 256); }
 void gpu_palette(const unsigned *pal){ farben_setzen(pal, 0); }      /* Farbwechsel ohne neues Bild */
@@ -51,24 +60,41 @@ static void sicherer_zeitpunkt(void){ for (unsigned t0 = of_time_us(); of_time_u
  * Durchgaenge, die das System dafuer nimmt (die kleinste, bei der hoechstens 750 Zeilen herauskommen), nie unter 514 Zeilen */
 static unsigned durchgang = ZEILE_US(514);
 static void abstand(void){      /* bei jedem neuen Bild, bevor das System davon erfaehrt */
-    static unsigned n0, v0, t0, bild_us; unsigned n, v, t = of_time_us(), d = t - t0; bildtakt(&n, &v); t0 = t; if (d > 8333 && d < 200000) bild_us = d;
-    unsigned m = n - n0 && n - n0 < 16 ? (v - v0) / (n - n0) : durchgang, a = bild_us, r = 1; n0 = n; v0 = v; while (a > r * ZEILE_US(750)) r++; if (a) a /= r; else a = m;
+    static unsigned n0, v0, t0, bild_us, r0 = 1; unsigned n, v, t = of_time_us(), d = t - t0; bildtakt(&n, &v); t0 = t; if (d > 8333 && d < 200000) bild_us = d;
+    unsigned m = n - n0 && n - n0 < 16 ? (v - v0) / (n - n0) : durchgang, a = bild_us, r = 1, c = n - n0; n0 = n; v0 = v; while (a > r * ZEILE_US(750)) r++; if (a) a /= r; else a = m;
+#ifndef SCHUTZ_ALT
+    if (c > r0 || d >= 200000) a = 0; r0 = r;      /* spaeter als erwartet: Bis zum naechsten Wechsel nimmt das System dann den kuerzesten Durchgang */
+#endif
     durchgang = a < m ? a : m; if (durchgang < ZEILE_US(514)) durchgang = ZEILE_US(514); if (durchgang > ZEILE_US(750)) durchgang = ZEILE_US(750); }
 static void sicherer_zeitpunkt(void){
     static unsigned steht; unsigned n, v, n0; bildtakt(&n0, &v); if (!v || n0 == steht) return;      /* das System zaehlt keine Bildwechsel, oder der Zaehler steht: nicht warten */
-    for (unsigned t0 = of_time_us(); of_time_us() - t0 < 30000; ) { bildtakt(&n, &v); unsigned p = of_time_us() - v; if (p >= 1200 && p < durchgang - 900 && (int)(n - farben_frei) >= 0) return; }
+    for (unsigned t0 = of_time_us(); of_time_us() - t0 < 60000; ) { bildtakt(&n, &v); unsigned p = of_time_us() - v; if (p >= 1200 && p < durchgang - 900 && (int)(n - farben_frei) >= 0) {
+#ifdef BILDTEST
+        bt_rand(p, durchgang);
+#endif
+        return; } }
     bildtakt(&n, &v); if (n == n0) steht = n; }
 #endif
 /* Zeilenzahl der Ausgabe wechseln: Das System leert dabei alle drei Bildspeicher. Erst wenn wirklich ein Bild der anderen Art kommt; kurze Moduswechsel ohne Bild stoeren so nicht */
 static int zeilen = 480, gezeigt = -1;
-/* Einstellung "Races and videos" im Core-Menue des Pocket (interact.json, Adresse 0xF700000C): 0 = 400 Zeilen, sonst 480. of_interact_get taugt dafuer
- * nicht: Es liest einen Bereich im SDRAM, den dieser Bitstream nicht aus dem Menue beschreibt. Das Register ist fuer das Maustempo gedacht, das hier niemand nutzt */
+/* Einstellung "Races and videos" im Core-Menue des Pocket (interact.json, Adresse 0xF700000C): Bit 0 = 480 statt 400 Zeilen; ab Bit 4 die Cheats, s. dos.h; Bits 20 und 21 das Maustempo. of_interact_get taugt dafuer
+ * nicht: Es liest einen Bereich im SDRAM, den dieser Bitstream nicht aus dem Menue beschreibt. Das Register ist im OS fuer das Maustempo gedacht, das hier niemand auswertet */
 #ifndef EINST_ZEILEN                         /* der aeltere Simulator mit Sicherung kennt das Register nicht: -DEINST_ZEILEN=0 */
 #define EINST_ZEILEN (*(volatile unsigned *)0x4000006C)
+#define ANALOG_AN (*(volatile unsigned *)0x40000080 >> 15 & 1)      /* "Enable Analogizer" */
 #endif
+#ifndef ANALOG_AN
+#define ANALOG_AN 0
+#endif
+unsigned einstellung(void){ return EINST_ZEILEN; }
 static int umschalten(int h, unsigned marke){
-    int n = h == 480 || EINST_ZEILEN ? 480 : 400; if (n == zeilen) return 0; of_gpu_wait(marke);
-    of_video_mode_t m = { .width = 640, .height = (uint16_t)n, .stride = 640, .color_mode = OF_VIDEO_MODE_8BIT }; if (of_video_set_mode(&m)) return 0; zeilen = n; return 1; }
+    int n = h == 480 || EINST_ZEILEN & 1 || ANALOG_AN ? 480 : 400;      /* Roehrenbildschirm: 480 Zeilen gehen glatt in 240 je Halbbild auf */
+    if (n == zeilen) return 0; of_gpu_wait(marke);
+    of_video_mode_t m = { .width = 640, .height = (uint16_t)n, .stride = 640, .color_mode = OF_VIDEO_MODE_8BIT }; if (of_video_set_mode(&m)) return 0; zeilen = n;
+#ifdef BLITZPRUEF
+    bz_leer();
+#endif
+    return 1; }
 /* Zeilen von bis mitte des Bildes stehen nicht bei q, sondern ab d, die von mitte bis bis ab d2 */
 void gpu_zeigen(const unsigned char *q, int b, int h, const unsigned char *d, int von, int mitte, const unsigned char *d2, int bis, const unsigned *pal){
     static int platz = -1; static unsigned marke; static int da; if (!da) of_gpu_init(), da = 1; if (umschalten(h, marke)) platz = -1;
@@ -83,12 +109,21 @@ void gpu_zeigen(const unsigned char *q, int b, int h, const unsigned char *d, in
     for (int y = 0; y < zeilen * m; y += 4) { _gpu_stream_reserve_words(5 + 28); u32 *p = _gpu_ring_claim(); p[0] = (u32)GPU_CMD_DRAW_PARAM_SPAN_LIST << 24 | (4 + 28); p[1] = 4u << 28; p[2] = 256; p[3] = 511; p[4] = 1; p += 5;
         for (int i = 0; i < 4; i++, p += 7, z += n) { int x = (y + i) & (m - 1), zl = (int)(a >> 16); const unsigned char *f = zl < von || zl >= bis ? q : zl < mitte ? d : d2; p[0] = (u32)(uintptr_t)z; p[1] = (u32)(uintptr_t)f + (u32)zl * (u32)b + (u32)(x * n); p[2] = (u32)n; p[3] = p[4] = 0; p[5] = m == 2 ? 65536 : 32768; p[6] = 0; if (x == m - 1) a += schritt; } _gpu_ring_commit(5 + 28); }
     gezeigt = platz; fertig[1] = fertig[0]; fertig[0] = of_gpu_fence();
+#ifdef BLITZPRUEF
+    bz_bild(q, b, h, d, von, mitte, d2, bis);
+#endif
     if (pal) { of_gpu_kick(); warte_gpu(fertig[0]); sicherer_zeitpunkt(); }
     marke = of_gpu_flip_to(platz); of_gpu_kick(); if (pal) of_gpu_wait(marke);
 #ifdef BILDTEST
     { unsigned t = of_time_us(); bt_melden(nummer, t, pal != 0); bt_zeigen(nummer, t + (pal ? 0 : GPU_US)); }
 #endif
+#ifdef BLITZPRUEF
+    memcpy(bz_h, bz_h2, sizeof bz_h); bz_n = bz_n2; if (!pal) bz_melden("B"); bz_mit = 1;
+#endif
     if (pal) farben_setzen(pal, NUMMER);
+#ifdef BLITZPRUEF
+    bz_mit = 0;
+#endif
 #ifdef GPU_US                               /* Pruefbau: Der Simulator kennt die Dauer der Kopie nicht, hier wird sie angenommen */
     kick[1] = kick[0]; kick[0] = of_time_us();
 #endif

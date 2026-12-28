@@ -54,7 +54,7 @@ static int kreis(const In *b, int n, int nr, u8 (*tl)[8]){
         if (e->art <= K_ADC && (e->patch || e->z == 4)) { if (!(e->kr = (u8)kr_neu())) return 0; } else if (e->art == K_CMP && !(e->im == 128 && cc >> 1 == 1)) { if (!(e->kr = (u8)kr_neu())) return 0; }
         if (e->b >= 0 && !kr_zeig[e->b]) if (!(e->ar = (u8)kr_neu())) return 0; }
     /* davor */
-    alle_daheim(live_in); pool_leer();
+    alle_daheim(live_in); fpu_ordnen(); pool_leer();
     { u32 h0 = (u32)gm + ip, p = (h0 + 0x800) & 0xfffff000u; int da = 0;
     for (int j = 0; j < m; j++) { Kb *e = &q[j]; if (!e->kr) continue; if (!e->patch) { li(e->kr, (u32)e->im); continue; }
         u32 h = (u32)gm + e->patch; s32 o = (s32)(h - p); if (o < -2040 || o > 2030) { p = (h + 0x800) & 0xfffff000u; o = (s32)(h - p); da = 0; } if (!da) { li(t2, p); da = 1; }

@@ -10,6 +10,8 @@ u32   roh_groesse(int was);
 int   roh_bereit(u32 ab, u32 n);                    /* Stueck des Abbilds lesbar, ohne zu warten? Sonst wird es nebenher geholt */
 void  roh_voraus(u32 ab, u32 ende);                /* ab hier wird gleich weitergelesen */
 void  geschrieben(void);                            /* eine Datei auf C: wurde geschlossen: Gelegenheit zum Sichern */
+int   platte_aendern(const char *name, u32 ab, const void *alt, const void *neu, u32 n);      /* Stelle einer geschriebenen Datei ersetzen, wenn dort noch alt steht */
+void  sichern_faellig(void);                       /* demnaechst sichern */
 void  sichern_nachholen(void);                      /* das Spiel braucht gleich seine Spielstaende: letzte Gelegenheit, sie zu laden */
 /* fuer die Oberflaeche */
 int   platte_start(void);                           /* 0 = gut, 1 = Abbild, 2 = Archiv, 3 = M.EXE fehlt oder andere Fassung */

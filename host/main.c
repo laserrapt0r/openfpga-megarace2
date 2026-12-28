@@ -22,7 +22,9 @@ int roh_lesen(int was, u32 ab, void *p, u32 n){ gelesen += n; return !fseek(rohf
 int roh_bereit(u32 ab, u32 n){ (void)ab; (void)n; return 1; }
 void roh_voraus(u32 ab, u32 ende){ (void)ab; (void)ende; }
 u32 roh_groesse(int was){ fseek(rohf[was], 0, SEEK_END); return (u32)ftell(rohf[was]); }
+void geschrieben(void);
 void sichern_nachholen(void){ }
+void sichern_faellig(void){ geschrieben(); }
 void geschrieben(void){ static u8 b[1 << 20]; u32 n = platte_sichern(b, sizeof b); char w[300]; snprintf(w, sizeof w, "%s/sicherung.bin", aus); FILE *f = fopen(w, "wb"); if (f) { fwrite(b, 1, n, f); fclose(f); } plat_log("gesichert: %u Byte\n", (unsigned)n); }
 static void ppm(u32 ms){ if (!bild_b) return; vesa_banken(); char w[300]; snprintf(w, sizeof w, "%s/b%07u.ppm", aus, (unsigned)ms); FILE *f = fopen(w, "wb"); if (!f) return; fprintf(f, "P6 %d %d 255\n", bild_b, bild_h); const u8 *q = vram + bild_start; for (int i = 0; i < bild_b * bild_h; i++) { const u8 *c = dac + 3 * q[i]; u8 z[3] = { (u8)(c[0] * 255 / 63), (u8)(c[1] * 255 / 63), (u8)(c[2] * 255 / 63) }; fwrite(z, 1, 3, f); } fclose(f); }
 /* SPUR=ms: ab dann die letzten Rufe merken und beim Umschalten auf Textmodus ausgeben */
@@ -36,11 +38,14 @@ int main(int c, char **v){
     u32 n; u8 *b = platte_holen("M.EXE", &n); if (!b) return 2;
     e = le_laden(b, n); if (e) { printf("Laden: Fehler %d\n", e); return 3; } char a[128] = ""; for (int i = 4; i < c; i++) { strcat(a, i > 4 ? " " : ""); strcat(a, v[i]); } if (spiel_vorbereiten(b, n)) return 5; dos_start(a); hw_init();
     u64 bis = (u64)(atof(v[3]) * 1e6 * mips); u32 nb = 0; stat_an = getenv("STAT") != 0; spur = getenv("SPUR") ? (u32)atoi(getenv("SPUR")) : 0; u32 wo[N_IP >> 4]; memset(wo, 0, sizeof wo); int prof = getenv("PROFIL") != 0; u32 pv = prof ? (u32)atoi(getenv("PROFIL")) : 0;
-    while (cpu.n < bis && !dos_ende) { for (int i = 0; i < 200; i++) if (spur ? !spur_step() : !cpu_step()) { plat_log("ausserhalb: %x\n", (unsigned)cpu.ip); goto aus; } hw_poll(); u32 ms = plat_us() / 1000; if (prof && ms >= pv && cpu.ip - LO < N_IP) wo[(cpu.ip - LO) >> 4]++;
+    while (cpu.n < bis && !dos_ende) { for (int i = 0; i < 200; i++) if (spur ? !spur_step() : !cpu_step()) { plat_log("ausserhalb: %x\n", (unsigned)cpu.ip); goto aus; } hw_poll(); u32 ms = plat_us() / 1000; { static const char *z; static int an; static u32 e; if (!an) { an = 1; z = getenv("CHEATS"); } while (z && *z && (u32)atoi(z) <= ms) { unsigned m, w; if (sscanf(z, "%u:%x", &m, &w) == 2) e = w; z = strchr(z, ','); if (z) z++; } spiel_cheats(e); }      /* ms:Einstellung (hex), s. dos.h */ if (prof && ms >= pv && cpu.ip - LO < N_IP) wo[(cpu.ip - LO) >> 4]++;
         { static u32 bs, zb, zs; static u64 zn; if (bild_neu) { bild_neu = 0; if (bild_start != bs || bild_modus > 0xFF) { bs = bild_start; zb++; } } if (stat_an && ms >= zs + 1000) { plat_log("STAT %u s: %u Bilder, %llu Befehle, %llu KB gelesen\n", (unsigned)ms / 1000, (unsigned)zb, (unsigned long long)(cpu.n - zn), (unsigned long long)gelesen / 1024); zs = ms; zn = cpu.n; zb = 0; } }
         if (ms >= nb) { ppm(ms); nb = ms + jedes; }
         { static const char *z; static int an; if (!an) { an = 1; z = getenv("SETZE"); } while (z && *z && (u32)atoi(z) <= ms) { unsigned m, o, v; if (sscanf(z, "%u:%x:%x", &m, &o, &v) == 3) w32(o, v); z = strchr(z, ','); if (z) z++; } }     /* Pruefhilfe: Speicherworte setzen (ms:adresse:wert) */
-        while (t && *t && (u32)atoi(t) <= ms) { const char *q = strchr(t, ':'); long s = strtol(q + 1, (char **)&q, 0); hw_taste((int)(s & 0x1FF), !(s & 0x1000)); t = *q == ',' ? q + 1 : 0; }
+        while (t && *t && (u32)atoi(t) <= ms) { const char *q = strchr(t, ':'); long s = strtol(q + 1, (char **)&q, 0); hw_taste((int)(s & 0x1FF), !(s & 0x1000), 0); t = *q == ',' ? q + 1 : 0; }
+        { static const char *z; static int an; static u32 hk[8], hm, l; if (!an) { an = 1; z = getenv("HID"); }      /* USB-Tastatur: "ms:Nummer:an,...", ab 0xE0 Umschalttasten */
+          while (z && *z && (u32)atoi(z) <= ms) { unsigned m, k, a; if (sscanf(z, "%u:%x:%u", &m, &k, &a) == 3) { u32 *p = k >= 0xE0 ? &hm : &hk[k >> 5 & 7], b = 1u << (k & 31); *p = a ? *p | b : *p & ~b; } z = strchr(z, ','); if (z) z++; }
+          if (getenv("HID") && ms - l >= 8) l = ms, tastatur(1, hk, hm); }
         { static const char *z; static int an; if (!an) { an = 1; z = getenv("NAME"); } while (z && *z && (u32)atoi(z) <= ms) { int m, w; if (sscanf(z, "%d:%d", &m, &w) == 2 && spiel_name_offen()) spiel_name(w); z = strchr(z, ','); if (z) z++; } }      /* Namensfeld: ms:was, s. spiel_name */
         while (mt && *mt && (u32)atoi(mt) <= ms) { int z, x, y, k; if (sscanf(mt, "%d:%d:%d:%d", &z, &x, &y, &k) == 4) { maus_dx = x - (int)r32(D(0x485AD8)); maus_dy = y - (int)r32(D(0x485ADC)); maus_k = k; } mt = strchr(mt, ','); if (mt) mt++; } }
 aus: ppm(plat_us() / 1000); printf("n=%llu ip=%x gelesen=%llu\n", (unsigned long long)cpu.n, (unsigned)cpu.ip, (unsigned long long)gelesen);

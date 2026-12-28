@@ -19,7 +19,14 @@
 #ifndef CODE_WORDS
 #define CODE_WORDS (0x300000 / 4)
 #endif
+#ifdef CODE_EIGEN
+static u32 code[CODE_WORDS] __attribute__((aligned(64)));
+#else
 #define code ((u32 *)(gm + 0x00100000))       /* 3 MB unter dem Programm */
+#endif
+#ifndef CODE_VORAUS
+#define CODE_VORAUS (CODE_WORDS * 15 / 16)      /* alles zusammen braucht rund 2,6 MB; der Rest bleibt fuer Bloecke mit belegtem FPU-Stapel */
+#endif
 static u32 tbl[N_IP];
 #ifndef MAXI
 #define MAXI 48
@@ -141,10 +148,12 @@ static void flg(const In *d, int *use, int *def){
     if (o >= 0x40 && o < 0x50) { *def = FALL & ~FC; return; }
     if (o >= 0x70 && o < 0x80) { *use = cuse(o); return; }
     switch (o) {
+    case 0xE0: case 0xE1: *use = FZ; return;
     case 0x80: case 0x81: case 0x83: *def = FALL; if (d->reg == 2 || d->reg == 3) *use = FC; return;
     case 0x69: case 0x6B: case 0x84: case 0x85: case 0xA8: case 0xA9: case 0x9D: *def = FALL; return;
     case 0x9E: *def = FALL & ~FO; return; case 0x9C: *use = FALL; return; case 0x9F: *use = FALL & ~FO; return;
-    case 0xC0: case 0xC1: case 0xD0: case 0xD1: case 0xD2: case 0xD3: if (d->reg == 2 || d->reg == 3) *use = FC; *def = d->reg < 4 ? FC | FO : FALL; return;
+    case 0xC0: case 0xC1: if (!(d->imm & 31)) return;      /* um 0 schieben laesst alles stehen */ /* fallthrough */
+    case 0xD0: case 0xD1: case 0xD2: case 0xD3: if (d->reg == 2 || d->reg == 3) *use = FC; *def = d->reg < 4 ? FC | FO : FALL; return;
     case 0xF5: *use = FC; *def = FC; return; case 0xF8: case 0xF9: *def = FC; return;
     case 0xF6: case 0xF7: if (d->reg != 2) *def = FALL; return;
     case 0xFE: case 0xFF: if (d->reg < 2) *def = FALL & ~FC; return;
@@ -195,7 +204,7 @@ static void vor_schreiben(int g, s32 delta, int nur_delta){    /* Gastregister g
     kz[g] = 0; if (g == CX) cxk = -1; }
 static int zeiger(int g, s32 *off){                      /* Zeiger auf [g]; *off kommt zum Versatz dazu */
     if (g == SP) { *off = 0; return ZSP; }
-    for (int i = 0; i < 7; i++) if (pool[i].art == 1 && pool[i].g == g) { pool[i].zeit = ++uhr; *off = pool[i].off; return PR[i]; }
+    for (int i = 0; i < 7; i++) if (pool[i].art == 1 && pool[i].g == g) { if (pool[i].off < -1800 || pool[i].off > 1800) { pool[i].art = 0; break; } pool[i].zeit = ++uhr; *off = pool[i].off; return PR[i]; }      /* zu weit gewandert: neu bilden */
     int i = pool_neu(); pool[i].art = 1; pool[i].g = (u8)g; pool[i].off = 0; add(PR[i], RX(g), s1); *off = 0; return PR[i]; }
 static int seite_k(u32 h, int *im){                      /* fester Hostzeiger */
     for (int i = 0; i < 7; i++) if (pool[i].art == 2) { s32 o = (s32)(h - pool[i].k); if (o >= -2048 && o < 2040) { pool[i].zeit = ++uhr; *im = o; return PR[i]; } }
@@ -229,6 +238,8 @@ static void eawert(const In *d, int r){                  /* LEA */
     if (v >= -2048 && v < 2048) addi(r, c, v); else { li(t2, (u32)v); add(r, c, t2); } }
 /* Speicherzugriffe; sg = vorzeichenrichtig */
 static int hilf(int p){ int m = -1; for (int i = 0; i < 7; i++) if (PR[i] != p && pool[i].art != 3 && (m < 0 || !pool[i].art || (pool[m].art && pool[i].zeit < pool[m].zeit))) m = i; pool[m].art = 3; return m; }       /* zwei freie Register aus dem Zeigerspeicher */
+/* Adresse aus t0 in ein Zeigerregister umziehen; es haelt bis zum naechsten pool_neu */
+static int retten(int p){ int i = hilf(-1); pool[i].art = 0; mv(PR[i], p); return PR[i]; }
 static void lade(int r, int p, int im, int z, int sg){
     if (schief && z > 1) { int i = hilf(p), j = hilf(p), x = PR[i], y = PR[j]; pool[i].art = pool[j].art = 0;
         if (z == 2) { I(sg ? 0 : 4, x, p, im + 1, 3); I(4, r, p, im, 3); slli(x, x, 8); or(r, r, x); return; }
@@ -506,6 +517,7 @@ static void alu(const In *d, int o, int z, int zm, int ziel, int im, int p, int 
         static int wechsel; int q = breg != a0 && p != a0 && ++wechsel & 1 ? a0 : t1; int kl = bi && (s32)k > -2048 && (s32)k < 2048; if (bi && !kl) { li(t2, k); breg = t2; } lade(q, p, im, 4, 0);
         if (kl) { if (o == 5) addi(q, q, -(int)k); else I(o == 0 ? 0 : o == 1 ? 6 : o == 4 ? 7 : 4, q, q, (int)k, 0x13); } else switch (o) { case 0: add(q, q, breg); break; case 1: or(q, q, breg); break; case 4: and(q, q, breg); break; case 5: sub(q, q, breg); break; default: xor(q, q, breg); }
         ablage(q, p, im, 4); return; }
+    if (zm && p == t0 && fl && o != 7) p = retten(p);      /* die Merker werden vor dem Ablegen in t0 berechnet */
     if (zm) { lade(t1, p, im, z, !nurz); a = t1; } else a = lies(ziel, z, sg, t1);
     if (o == 7) {                                       /* CMP */
         if (!fl) return; int b = breg; if (bi) { if (!k) b = x0; else { li(s11, k); b = s11; } }
@@ -531,7 +543,7 @@ static void alu(const In *d, int o, int z, int zm, int ziel, int im, int p, int 
         case 2: case 3: { if (bi && klein) { li(a0, k); balt = a0; } else if (bi) balt = a0;
             if (fl & (FC | FO)) { /* 64-Bit-Rechnung: neuer Uebertrag */
                 if (kurz) { add(a0, alt, balt); sltu(a1, a0, alt); add(r, a0, cin); sltu(t3, r, a0); or(t3, t3, a1); }
-                else if (o == 2) { add(a0, alt, balt); sltu(a1, a0, alt); add(r, a0, cin); sltu(t2, r, a0); or(a1, a1, t2); if (fl & FO) { xor(t0, alt, r); xor(t1, balt, r); and(t0, t0, t1); srli(t4, t0, 31); } mv(t3, a1); }
+                else if (o == 2) { if (fl & FO) xor(t4, alt, balt); add(a0, alt, balt); sltu(a1, a0, alt); add(r, a0, cin); sltu(t2, r, a0); or(a1, a1, t2); if (fl & FO) { xor(t0, alt, r); xori(t4, t4, -1); and(t0, t0, t4); srli(t4, t0, 31); } mv(t3, a1); }
                 else { mv(t0, balt); sltu(a1, alt, t0); sub(a0, alt, t0); sltu(t1, a0, t2); or(a1, a1, t1); sub(r, a0, t2); if (fl & FO) { xor(t1, alt, r); xor(t0, alt, t0); and(t0, t0, t1); srli(t4, t0, 31); } mv(t3, a1); } }
             else if (o == 2) { add(a0, alt, balt); add(r, a0, cin); } else { sub(a0, alt, balt); sub(r, a0, t2); }
             Z.lz.zs = REGF; Z.lz.r = (u8)r; Z.lz.cf = Z.lz.of = HOME; return; } }
@@ -543,9 +555,12 @@ static void alu(const In *d, int o, int z, int zm, int ziel, int im, int p, int 
     /* Speicherziel oder Teilregister: Ergebnis in t2 bzw. s10 */
     r = fl ? s10 : (o == 2 || o == 3) ? a0 : t2;
     int aa = a, bb = b; if (bi && klein) bb = -1;
-    if (o == 2 || o == 3) { if (bb < 0) { li(a0, k); bb = a0; } if (o == 2) { add(t1, aa, bb); } else sub(t1, aa, bb); if ((fl & (FC | FO)) && z != 4) { fl |= 0; }
-        if (fl & FC) { if (z == 4) { if (o == 2) { sltu(a1, t1, bb); add(r, t1, cin); sltu(t2, r, t1); or(t3, a1, t2); } else { sltu(a1, aa == t1 ? t1 : aa, bb); sltu(t0, t1, t2); sub(r, t1, t2); or(t3, a1, t0); } } else { if (o == 2) add(r, t1, cin); else sub(r, t1, t2); srli(t3, r, 8 * z); andi(t3, t3, 1); } }
+    if (o == 2 || o == 3) { if (bb < 0) { li(a0, k); bb = a0; }
+        if (fl & FO) { mv(t5, aa); xor(t4, aa, bb); if (o == 2) xori(t4, t4, -1); } if ((fl & FC) && z != 4) xor(a1, aa, bb); else if ((fl & FC) && o == 3) sltu(a1, aa, bb);      /* aa kann t1 sein */
+        if (o == 2) add(t1, aa, bb); else sub(t1, aa, bb);
+        if (fl & FC) { if (z == 4) { if (o == 2) { sltu(a1, t1, bb); add(r, t1, cin); sltu(t2, r, t1); or(t3, a1, t2); } else { sltu(t0, t1, t2); sub(r, t1, t2); or(t3, a1, t0); } } else { if (o == 2) add(r, t1, cin); else sub(r, t1, t2); xor(t3, r, a1); srli(t3, t3, 8 * z); andi(t3, t3, 1); } }      /* a1 = a ^ b: Uebertrag in die Stelle ueber dem Wert */
         else if (o == 2) add(r, t1, cin); else sub(r, t1, t2);
+        if (fl & FO) { xor(t5, t5, r); and(t4, t4, t5); srli(t4, t4, 8 * z - 1); andi(t4, t4, 1); }
         Z.lz.cf = Z.lz.of = HOME; }
     else {
         int alt = aa, balt = bb;
@@ -576,7 +591,7 @@ static int schiebe(const In *d, int z, int o, int cl, u32 n, int zm, int ziel, i
         andi(t2, RX(CX), 31); u32 *null = bra(BEQ, t2, x0); if (o == 4) sub(t0, x0, t2); else addi(t0, t2, -1); srl(t3, g, t0); andi(t3, t3, 1);
         if (o == 4) sll(g, g, t2); else if (o == 5) srl(g, g, t2); else sra(g, g, t2); mv(t5, g); fix(null); return 1; }
     if (cl && (fl & (FC | FO))) return 0; if (!cl) { n &= 31; if (!n) { return 1; } }
-    if (o < 2 && z == 4 && zm) return 0; if ((fl & FO) && !(o == 7 && n == 1) && o != 0) return 0; if (o < 2 && (fl & (FC | FO)) ) return 0; if (o < 2 && cl && z != 4) return 0;
+    if (o < 2 && z == 4 && zm) return 0; if (o < 2 && zm && p == t0) p = retten(p); if ((fl & FO) && !(o == 7 && n == 1) && o != 0) return 0; if (o < 2 && (fl & (FC | FO)) ) return 0; if (o < 2 && cl && z != 4) return 0;
     int sg = o == 7 ? 1 : o == 5 || o < 2 ? 0 : 2; if (z == 4) sg = 0; int a; if (zm) { lade(t1, p, im, z, sg == 1); a = t1; } else a = lies(ziel, z, sg, t1);
     if (o < 2) { if (cl) { andi(t2, RX(CX), 31); sub(a0, x0, t2); if (o == 0) { sll(t0, a, t2); srl(a0, a, a0); } else { srl(t0, a, t2); sll(a0, a, a0); } or(t2, t0, a0); } else { n &= (u32)b - 1; if (!n) return 1; if (o == 0) { slli(t0, a, n); srli(t2, a, b - (int)n); } else { srli(t0, a, n); slli(t2, a, b - (int)n); } or(t2, t2, t0); } Lz m = Z.lz; (void)m; if (zm) ablage(t2, p, im, z); else schreib(ziel, t2, z, 0); return 1; }
     if (fl & FC) { if (n > (u32)b) return 0; if (o == 4) srli(t3, a, b - (int)n); else srli(t3, a, (int)n - 1); andi(t3, t3, 1); }
@@ -875,7 +890,7 @@ static void teile(const In *d, u8 *v){
     case 0xB0 ... 0xB7: TS(op & 7, 1); return;
     case 0xB8 ... 0xBF: TS(op & 7, d->osz); return;
     case 0xC0: case 0xC1: if (d->reg != 4 && d->reg != 5 && d->reg != 7) goto alles; if (d->mem) goto adr;
-        if (op == 0xC1 && z == 4 && d->reg == 4 && (d->imm & 31) >= 16) { TS(d->rm, 4); TL(d->rm, 2); } else TL(d->rm, z); return;
+        if (op == 0xC1 && z == 4 && d->reg == 4 && ((d->imm & 31) > 16 || ((d->imm & 31) == 16 && !(leben(d->ip + d->len, 0) & FC)))) { /* bei 16 kommt CF aus Bit 16 */ TS(d->rm, 4); TL(d->rm, 2); } else TL(d->rm, z); return;
     case 0xC6: case 0xC7: if (!d->mem) TS(d->rm, z); goto adr;
     case 0xF6: if (d->reg == 4 || d->reg == 5) { v[AX] &= 4; v[AX] |= 1; if (!d->mem) TL(d->rm, 1); goto adr; } goto alles;
     default: goto alles; }
@@ -1252,7 +1267,7 @@ static int spaet_naechst(u32 *ip){
 /* Hinter jit_voraus() muss jit_spuelen() kommen, ehe wieder Uebersetztes laeuft */
 static int frisch; void jit_spuelen(void){ if (!frisch) return; frisch = 0; jit_worte = (u32)(cp - code); jit_ende = (u32)cp; jit_leerungen++; __asm__ volatile("fence\n.word 0x0000100f"); }
 int jit_voraus(u32 us){                                 /* 0 = nichts mehr zu tun */
-    if (!cp) return 0; u32 t0 = plat_us(), a; do { if (cp > code + CODE_WORDS * 3 / 4 || n_karte > 45000 || !spaet_naechst(&a)) return 0;
+    if (!cp) return 0; u32 t0 = plat_us(), a; do { if (cp > code + CODE_VORAUS || n_karte > 45000 || !spaet_naechst(&a)) return 0;
         n_folgt = folgt_da = 0; frisch = 1; u32 c = uebersetze(a, 0); if (c) { verketten(a, 0, c); for (int k = 0; k < n_kette; k++) verketten(kette[k], 0, tbl[kette[k] - LO]); jit_vor_n += (u32)n_kette + 1; } } while (plat_us() - t0 < us);
     return 1; }
 static int voll(void){ return cp > code + CODE_WORDS - 24576 || n_tab8 > N8 * 3 / 4 || n_karte > 58000; }

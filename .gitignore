@@ -34,3 +34,6 @@ desktop.ini
 
 # Python-Zwischendateien
 __pycache__/
+
+# Interne Notizen, nur lokal
+/docs/intern/

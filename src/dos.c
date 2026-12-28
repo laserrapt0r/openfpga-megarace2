@@ -70,8 +70,8 @@ static u32 hole_heap(u32 n){ n = (n + 4095) & ~4095u; u32 a = hole(heap, HEAP0, 
 /* ---- Start: PSP, Umgebung, Vektoren */
 #define PSP 0x10000u
 #define UMG 0x11000u
-static u32 dta;
-void dos_start(const char *args){
+static u32 dta; static void alle_zu(void);
+void dos_start(const char *args){ alle_zu();       /* wie DOS beim Programmende */
     memset(sel_an, 0, sizeof sel_an); memset(sel_basis, 0, sizeof sel_basis); sel_basis[8] = 0x400; /* 0x40 = BIOS-Bereich wie bei DOS/4G */ memset(dosb, 0, sizeof dosb); memset(heap, 0, sizeof heap); dos_ende = 0;
     for (u32 i = 0; i < 256; i++) { vek[i].sel = FLACH_CS; vek[i].off = STUB + 4 * i; gm[STUB + 4 * i] = 0xCF; w32(4 * i, 0xF0000000u + 4 * i); }
     w16(0x413, 639); w16(0x463, 0x3D4); gm[0x449] = 3; w16(0x44A, 80); w16(0x480, 0x1E); w16(0x482, 0x3E); w16(0x41A, 0x1E); w16(0x41C, 0x1E);
@@ -138,12 +138,15 @@ static void int33(u32 *r){
     case 3: w_16(&r[BX], (u32)maus_k); w_16(&r[CX], (u32)maus_x); w_16(&r[DX], (u32)maus_y); break; case 4: maus_x = (s16)r[CX]; maus_y = (s16)r[DX]; break;
     case 5: case 6: w_16(&r[AX], (u32)maus_k); w_16(&r[BX], 0); w_16(&r[CX], (u32)maus_x); w_16(&r[DX], (u32)maus_y); break;
     case 7: mx0 = (s16)r[CX]; mx1 = (s16)r[DX]; break; case 8: my0 = (s16)r[CX]; my1 = (s16)r[DX]; break;
-    case 0x0B: w_16(&r[CX], (u32)maus_dx); w_16(&r[DX], (u32)maus_dy); maus_dx = maus_dy = 0; break;
+    case 0x0B: w_16(&r[CX], (u32)maus_dx); w_16(&r[DX], (u32)maus_dy); maus_dx = maus_dy = 0; maus_zeit = plat_us(); break;
     default: plat_log("Maus %x\n", (unsigned)r[AX]); } }
 
 /* ---- Dateien */
 #define NF 20
 static int fh[NF];                                  /* 0 = frei, sonst Plattformnummer + 1; 0..4 sind Geraete */
+static void alle_zu(void){ for (int i = 5; i < NF; i++) if (fh[i]) { plat_zu(fh[i] - 1); fh[i] = 0; } }
+/* Uhrzeit in Hundertstelsekunden seit dem Start; plat_us() laeuft nach 71 Minuten ueber, darum wird aufsummiert */
+u32 dos_uhr(void){ static u32 vor; static u64 summe; u32 t = plat_us(); summe += t - vor; vor = t; return (u32)(summe / 10000); }
 static void name_aus(char *z, u32 a){ int i = 0; for (; i < 95 && gm[a + (u32)i]; i++) z[i] = (char)gm[a + (u32)i]; z[i] = 0; }
 static int f_auf(const char *n, int art){ int h = 5; while (h < NF && fh[h]) h++; if (h == NF) return -4; int p = plat_auf(n, art); if (p < 0) { plat_log("fehlt: %s\n", n); return -2; } fh[h] = p + 1; return h; }
 #define FH(h) ((h) < NF && fh[h])
@@ -155,7 +158,7 @@ static void int21(void){
     case 0x0E: rAX = (rAX & ~255u) | 5; return; case 0x19: rAX = (rAX & ~255u) | 2; return; case 0x1A: dta = ds + rDX; return; case 0x2F: rBX = dta - cpu.sb[ES]; return;
     case 0x25: vek_setze((int)AL_, cpu.s[DS], rDX); return; case 0x35: { int v = (int)AL_; cpu_seg(ES, vek[v].sel); rBX = vek[v].off; return; }
     case 0x2A: SET16(rCX, 1996); SET16(rDX, 9 << 8 | 1); rAX &= ~255u; return;
-    case 0x2C: { u32 t = plat_us() / 10000; SET16(rCX, (t / 360000 % 24) << 8 | t / 6000 % 60); SET16(rDX, (t / 100 % 60) << 8 | t % 100); return; }
+    case 0x2C: { u32 t = dos_uhr(); SET16(rCX, (t / 360000 % 24) << 8 | t / 6000 % 60); SET16(rDX, (t / 100 % 60) << 8 | t % 100); return; }
     case 0x30: rAX = 5; rBX = 0; rCX = 0; return; case 0x33: rDX &= ~255u; return;
     case 0x36: SET16(rAX, 32); SET16(rBX, 20000); SET16(rCX, 512); SET16(rDX, 40000); return;
     case 0x37: SET16(rDX, '/'); return;

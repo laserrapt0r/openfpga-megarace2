@@ -1,17 +1,17 @@
-<img src="docs/platform.png" alt="MegaRace II" width="521">
+<img src="docs/platform.png" alt="MegaRace 2" width="521">
 
-# MegaRace II für den Analogue Pocket
+# MegaRace 2 für den Analogue Pocket
 
 [English](README.md) · **Deutsch**
 
-Ein [openFPGA](https://www.analogue.co/developer)-Core, der das DOS-Spiel *MegaRace II* (Cryo Interactive / Mindscape,
+Ein [openFPGA](https://www.analogue.co/developer)-Core, der das DOS-Spiel *MegaRace 2* (Cryo Interactive / Mindscape,
 1996) auf dem Analogue Pocket spielt.
 
 Der Core führt das **unveränderte Originalprogramm** von der SD-Karte aus: Er übersetzt den x86-Code, während das Spiel
 läuft, und beantwortet dessen Aufrufe an DOS, BIOS, VGA, Maus und Soundkarte. **Weder dieses Repository noch die
 Veröffentlichungen enthalten Spieldaten** – man braucht eine eigene Kopie des Spiels.
 
-> **Stand:** Version 0.3.2, spielbar auf dem Analogue Pocket. Vorspann, Menüs, Videos, Rennen auf allen sechs Strecken und
+> **Stand:** Version 1.0.0, spielbar auf dem Analogue Pocket. Vorspann, Menüs, Videos, Rennen auf allen sechs Strecken und
 > Spielstände funktionieren. Das Spiel wurde am Gerät durchgespielt.
 
 ## Installation
@@ -49,7 +49,7 @@ Veröffentlichungen enthalten Spieldaten** – man braucht eine eigene Kopie des
 
    `M.EXE` muss genau eine dieser Fassungen sein. Programme wie pupdate und Pocket Sync können die Dateien nicht herunterladen.
 
-3. *MegaRace II* in der Core-Liste des Pocket starten (Gruppe *Computer*) und den Eintrag der eigenen Sprache wählen. Jede
+3. *MegaRace 2* in der Core-Liste des Pocket starten (Gruppe *Computer*) und den Eintrag der eigenen Sprache wählen. Jede
    Sprache hat eigene Einstellungen und Spielstände.
 
 ## Steuerung
@@ -57,16 +57,40 @@ Veröffentlichungen enthalten Spieldaten** – man braucht eine eigene Kopie des
 | Knopf | Im Rennen | In den Menüs |
 |---|---|---|
 | Steuerkreuz, linker Stick | Lenken | Zeiger bewegen |
-| A | Gas | Klicken; „Ja“ bei Rückfragen des Spiels |
-| B | Bremse | Zurück; „Nein“ bei Rückfragen des Spiels |
+| A | Gas | Klicken; „Ja“ bei Rückfragen des Spiels; auf dem gewählten Namen: Buchstaben anhängen |
+| B | Bremse | Zurück; „Nein“ bei Rückfragen des Spiels; in der Namensliste: Buchstaben löschen |
 | R / L | Nach vorn / hinten feuern | Namensfeld: nächster / voriger Buchstabe |
-| X | Nächste Frontwaffe | Rechtsklick; Namensfeld: Buchstaben löschen |
-| Y | Nächste Heckwaffe | Namensfeld: Buchstaben anhängen |
+| X | Nächste Frontwaffe | Rechtsklick |
+| Y | Nächste Heckwaffe | |
 | Start | Pausenleiste; Video überspringen | Zurück |
-| Select | Nach hinten feuern | Eingabetaste |
+| Select | Nach hinten feuern | Eingabetaste; Spielstände: neuen Namen übernehmen |
 
 In der Pausenleiste bewegt das Steuerkreuz den Zeiger, A klickt. Im Dock dienen die Auslöser als Gas und Bremse. Die
 Belegung setzt die Standardtasten des Spiels voraus.
+
+### Tastatur und Maus
+
+Am Dock lassen sich eine USB-Tastatur und eine USB-Maus neben dem Controller benutzen. Sie arbeiten wie am PC: Die Maus bedient die
+Menüs und die Pausenleiste, die Tastatur gilt mit den Tasten des Spiels (Pfeiltasten: lenken, Gas, Bremse; Leertaste /
+Eingabetaste: nach vorn / hinten feuern; Tab / rechte Umschalttaste: nächste Front- / Heckwaffe; Esc: Pausenleiste, zurück). Namen
+lassen sich direkt tippen. Die Belegung richtet sich nach der Sprache des Spiels: QWERTZ für Deutsch, QWERTY für Englisch, AZERTY
+für Französisch.
+
+*Core Settings > Mouse speed (Dock)* stellt das Zeigertempo ein.
+
+### Analogizer
+
+Mit einem Analogizer-Adapter im Modulschacht gibt der Core das Bild auch auf analogen Bildschirmen aus. Unter *Core Settings*:
+
+| Eintrag | Wirkung |
+|---|---|
+| Enable Analogizer | schaltet die Ausgabe ein |
+| Analogizer Video Out | Signalart: RGBS, RGsB, YPbPr, Y/C oder RGBHV (*SC*, 31 kHz); *Y/C PAL* funktioniert nur zusammen mit *576i PAL* |
+| Analogizer 15kHz Timing | 240p, 480i NTSC oder 576i PAL; die Halbbild-Arten zeigen alle Zeilen, Menütext bleibt damit lesbar |
+| Pocket LCD | schaltet den Bildschirm des Pocket ab, solange die Ausgabe an ist |
+| SNAC Adapter | PlayStation-Controller am Adapter; L2 / R2 sind Bremse und Gas |
+
+*Enable Analogizer* und *SNAC Adapter* nur mit eingestecktem Adapter verwenden, nie mit einem Spielmodul im Schacht. Solange die Ausgabe eingeschaltet ist, haben Rennen und Videos immer 480 Zeilen.
 
 ### Grafikstufe und Tempo
 
@@ -84,13 +108,34 @@ stellt auf 480 Zeilen um, in der Hand und am Dock; das gilt sofort und bleibt ge
 Einstellungen und Spielstände liegen im Ordner `Saves` des Pocket. Speichern kann das Spiel nur zwischen zwei Rennen
 einer Meisterschaft. Das Bild neben der Liste zeigt, was im Platz steckt.
 
+### Cheats
+
+Unter *Core Settings* im Menü des Pocket, alle ab Werk aus. Sie wirken ohne Neustart, und der Pocket merkt sich die Auswahl.
+
+| Eintrag | Wirkung |
+|---|---|
+| Top speed +33% | höheres Höchsttempo |
+| No damage | Energie bleibt voll, der Schild hält |
+| Endless ammo | Munition nimmt nicht ab |
+| Money | 99.999 $ zu Beginn einer neuen Meisterschaft oder dauerhaft |
+| Start track | eine neue Meisterschaft beginnt auf dieser Strecke |
+| Laps | 1 bis 5 Runden je Rennen |
+| Track map | Streckenkarte im Rennen |
+| Quit = finish | ein abgebrochenes Rennen zählt mit dem aktuellen Platz |
+
+Tempo, Startgeld, Karte und Abbruch sind Startparameter des Originalspiels, die übrigen gehören zum Core.
+
 ### Spielstände benennen
 
-Das geht ohne Tastatur: im Lade- und Speichermenü einen Platz anklicken, mit L und R den Buchstaben wählen, mit Y den nächsten
-anhängen, mit X löschen. Der erste Druck ersetzt den Vorgabenamen „Nicht speichern“. Der Name wird beim Speichern übernommen.
-Um einen vorhandenen Spielstand umzubenennen, lädt man ihn, ändert den Namen und speichert auf denselben Platz. Das Laden
-ersetzt die laufende Meisterschaft, sie also vorher speichern. Wiedergaben lassen sich beim Speichern nach einem Rennen
-genauso benennen.
+Im Lade- und Speichermenü einen Platz anklicken und den Zeiger auf dem Namen lassen:
+
+- **L / R** wechseln den letzten Buchstaben, **A** hängt einen an, **B** löscht einen. Der erste Druck ersetzt den Vorgabenamen „Nicht speichern“.
+- Mit Tastatur einfach tippen.
+- **Select** oder die Eingabetaste benennt den Spielstand auf diesem Platz um. Der Spielstand selbst bleibt unverändert.
+
+Ein neuer Spielstand bekommt seinen Namen beim Speichern. Ohne Select, Eingabetaste oder Speichern verfällt die Änderung,
+sobald man einen anderen Platz wählt. Wiedergaben lassen sich beim Speichern nach einem Rennen genauso benennen; dort speichern
+Select und Eingabetaste die Wiedergabe.
 
 ### Spielmechanik
 
@@ -119,7 +164,7 @@ Nötig sind Docker, Git, eine Shell und Python 3. Im Hauptverzeichnis des Reposi
 ```sh
 tools/setup.sh                      # einmalig: holt das openfpgaOS-SDK, baut das Compiler-Image
 tools/pocket.sh                     # build/megarace2.elf
-python3 -I tools/paket.py           # dist/megarace2-pocket-v0.3.2.zip
+python3 -I tools/paket.py           # dist/megarace2-pocket-v1.0.0.zip
 tools/deploy.sh <SD-Karte> <Spielordner>   # kopiert Paket und eigene Spieldateien auf die Karte
 ```
 
@@ -130,7 +175,8 @@ tools/deploy.sh <SD-Karte> <Spielordner>   # kopiert Paket und eigene Spieldatei
 
 - [openfpgaOS und sein SDK](https://github.com/openfpgaOS/openfpgaSDK) von ThinkElastic (Apache-2.0): FPGA-Core,
   Betriebssystem und Bibliotheken. Die Veröffentlichung enthält einen geänderten Bau, siehe [fpga/README.md](fpga/README.md); im Bitstream
-  stecken Teile Dritter, siehe [docs/openfpgaCore_NOTICE.txt](docs/openfpgaCore_NOTICE.txt).
+  stecken Teile Dritter, siehe [docs/openfpgaCore_NOTICE.txt](docs/openfpgaCore_NOTICE.txt). Einer davon, die Anbindung für
+  PlayStation-Controller von Katsumi Degawa, ist nur für nicht-kommerzielle Nutzung frei.
 - [musl](https://musl.libc.org/) (MIT): die C-Bibliothek
 - libgcc (GPL-3.0-or-later mit GCC Runtime Library Exception): Hilfsroutinen des Compilers
 - [Cephes](https://www.netlib.org/cephes/) von Stephen L. Moshier: Polynomkoeffizienten für Sinus, Kosinus und
@@ -139,7 +185,7 @@ tools/deploy.sh <SD-Karte> <Spielordner>   # kopiert Paket und eigene Spieldatei
 Die vollständigen Lizenztexte und Hinweise stehen in `Cores/laserrapt0r.MegaRace2/LICENSE.txt` im Archiv der
 Veröffentlichung.
 
-*MegaRace II* gehört den jeweiligen Rechteinhabern. Dieses Projekt steht in keiner Verbindung zu ihnen, GOG oder Analogue.
+*MegaRace 2* gehört den jeweiligen Rechteinhabern. Dieses Projekt steht in keiner Verbindung zu ihnen, GOG oder Analogue.
 Das Plattformbild wurde für dieses Projekt erstellt und verwendet keine Grafik aus dem Spiel.
 
 ## Einsatz von KI

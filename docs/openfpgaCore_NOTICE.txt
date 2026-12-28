@@ -68,3 +68,15 @@ src/fpga/test/scandoubler_test.v is GPL-3.0 but is a test-only module (not part
 of the Quartus build / synthesized bitstream). Some Analogizer video cores under
 src/fpga/targets/pocket/third_party/analogizer/ are MiSTer-derived and may carry GPL terms;
 review their headers before distributing built artifacts.
+
+================================================================================
+Added by the MegaRace 2 core (not part of the original notice)
+================================================================================
+
+* src/fpga/targets/pocket/third_party/analogizer/dualshock_controller.v
+    PlayStation controller interface - Copyright (c) 2003 - 2004 Katsumi Degawa,
+    All rights reserved. "This program is freeware for non-commercial use."
+    Changes by nand2mario (2023) and RndMnkIII (2024).
+
+The bitstream contains this file. The MegaRace 2 core is a free,
+non-commercial project.

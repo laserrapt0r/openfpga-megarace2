@@ -73,9 +73,9 @@ static u8 *dv_holen(int i){
 static void dv_zu(u8 *p){ for (int k = 0; k < N_DV; k++) if (vorrat[k].p && vorrat[k].p == p) { vorrat[k].auf--; return; } free(p); }
 /* ---- geschriebene Dateien */
 #define N_RAM 24
-static struct { char n[48]; u8 *p; u32 l, platz; } ram[N_RAM];
+static struct { char n[48]; u8 *p; u32 l, platz; int vorgabe; } ram[N_RAM];      /* vorgabe: nur unsere Voreinstellung, eine gesicherte Fassung geht vor */
 static int ram_finde(const char *n){ for (int i = 0; i < N_RAM; i++) if (ram[i].n[0] && !strcmp(ram[i].n, n)) return i; return -1; }
-static int ram_neu(const char *n){ int i = ram_finde(n); if (i < 0) { for (i = 0; i < N_RAM && ram[i].n[0]; i++) ; if (i == N_RAM) return -1; strncpy(ram[i].n, n, 47); } ram[i].l = 0; return i; }
+static int ram_neu(const char *n){ int i = ram_finde(n); if (i < 0) { for (i = 0; i < N_RAM && ram[i].n[0]; i++) ; if (i == N_RAM) return -1; strncpy(ram[i].n, n, 47); } ram[i].l = ram[i].vorgabe = 0; return i; }
 /* ---- offene Dateien. KOPIE: TRACK.TMP ist fuer das Spiel eine Abschrift der Strecke auf der Festplatte. Geschrieben wird nichts, gelesen gleich aus dem Abbild */
 enum { FREI, SPEICHER, CD, RAM, KOPIE };
 #define N_AUF 24
@@ -108,15 +108,16 @@ s32 plat_schreiben(int h, const void *p, u32 n){
     if (f[h].art == KOPIE) { if (!f[h].neu) { f[h].neu = 1; kopiert++; } f[h].pos += n; return (s32)n; }
     if (f[h].art == SPEICHER) { if (!eigen(h)) return -1; int j = ram_neu(vz[f[h].i].n); if (j < 0) return -1; free(ram[j].p); ram[j].p = f[h].p; ram[j].l = ram[j].platz = f[h].l; f[h].art = RAM; f[h].i = j; f[h].p = 0; }     /* Einstellungen: ab jetzt gilt die geaenderte Fassung */
     if (f[h].art != RAM) return -1; int i = f[h].i; u32 e = f[h].pos + n; if (e > ram[i].platz) { u32 g = e + e / 2 + 256; if (g > 1 << 20) return -1; u8 *q = realloc(ram[i].p, g); if (!q) return -1; ram[i].p = q; ram[i].platz = g; }
-    if (f[h].pos > ram[i].l) memset(ram[i].p + ram[i].l, 0, f[h].pos - ram[i].l); memcpy(ram[i].p + f[h].pos, p, n); f[h].pos = e; if (e > ram[i].l) ram[i].l = e; f[h].neu = 1; return (s32)n; }
+    if (f[h].pos > ram[i].l) memset(ram[i].p + ram[i].l, 0, f[h].pos - ram[i].l); memcpy(ram[i].p + f[h].pos, p, n); f[h].pos = e; if (e > ram[i].l) ram[i].l = e; ram[i].vorgabe = 0; f[h].neu = 1; return (s32)n; }
 s32 plat_platz(int h, s32 o, int von){ s32 p = o + (s32)(von == 1 ? f[h].pos : von == 2 ? laenge(h) : 0); if (p < 0) return -1; f[h].pos = (u32)p; return p; }
-int plat_weg(const char *name){ char n[96]; int cd; pfad(n, name, &cd); int i = cd ? -1 : ram_finde(n); if (i < 0) return !strcmp(n, "TRACK.TMP") ? 0 : -1; free(ram[i].p); memset(&ram[i], 0, sizeof ram[i]); return 0; }
+int platte_aendern(const char *name, u32 ab, const void *alt, const void *neu, u32 n){ int i = ram_finde(name); if (i < 0 || ab + n > ram[i].l || memcmp(ram[i].p + ab, alt, n)) return 0; memcpy(ram[i].p + ab, neu, n); ram[i].vorgabe = 0; sichern_faellig(); return 1; }
+int plat_weg(const char *name){ char n[96]; int cd; pfad(n, name, &cd); int i = cd ? -1 : ram_finde(n); if (i < 0) return !strcmp(n, "TRACK.TMP") ? 0 : -1; free(ram[i].p); memset(&ram[i], 0, sizeof ram[i]); if (!strstr(n, ".TMP")) sichern_faellig(); return 0; }
 int platte_start(void){ n_vz = 0; n_namen = 0; if (!iso_start() || finde(ABBILD, "TRACK1\\FACTO.UBB") < 0) return 1; if (!zip_start()) return 2; int i = finde(ARCHIV, "M.EXE"); return i < 0 || !m_passt(vz[i].gr) ? 3 : 0; }
 u8 *platte_holen(const char *n, u32 *l){ int i = finde(ARCHIV, n); if (i < 0) return 0; *l = vz[i].gr; return entnehmen(i, 0); }
-/* je Datei: Laenge, Name (48), Inhalt. Geladen wird nur, was das Spiel nicht schon selbst geschrieben hat */
-u32 platte_sichern(u8 *z, u32 platz){ u32 k = 0; for (int i = 0; i < N_RAM; i++) if (ram[i].n[0] && !strstr(ram[i].n, ".TMP") && k + 52 + ram[i].l <= platz) { memcpy(z + k, &ram[i].l, 4); memcpy(z + k + 4, ram[i].n, 48); memcpy(z + k + 52, ram[i].p, ram[i].l); k += (52 + ram[i].l + 3) & ~3u; } return k; }
-void platte_laden(const u8 *q, u32 n){ u32 k = 0; while (k + 52 <= n) { u32 l; memcpy(&l, q + k, 4); char t[48]; memcpy(t, q + k + 4, 48); t[47] = 0; if (l > n - k - 52 || !t[0]) return; if (ram_finde(t) >= 0) { k += (52 + l + 3) & ~3u; continue; } int i = ram_neu(t); if (i < 0) return; if (l > ram[i].platz) { free(ram[i].p); ram[i].p = malloc(l); ram[i].platz = l; } if (!ram[i].p) { ram[i].n[0] = 0; return; } memcpy(ram[i].p, q + k + 52, l); ram[i].l = l; k += (52 + l + 3) & ~3u; } }
+/* je Datei: Laenge, Name (48), Inhalt. Geladen wird nur, was das Spiel nicht schon selbst geschrieben hat. Reicht der Platz nicht, gehen Spielstaende und Einstellungen vor Wiedergaben */
+u32 platte_sichern(u8 *z, u32 platz){ u32 k = 0; for (int w = 0; w < 2; w++) for (int i = 0; i < N_RAM; i++) if (ram[i].n[0] && !strstr(ram[i].n, ".TMP") && (strstr(ram[i].n, "\\GAME.") ? 0 : 1) == w && k + 52 + ram[i].l <= platz) { memcpy(z + k, &ram[i].l, 4); memcpy(z + k + 4, ram[i].n, 48); memcpy(z + k + 52, ram[i].p, ram[i].l); k += (52 + ram[i].l + 3) & ~3u; } return k; }
+void platte_laden(const u8 *q, u32 n){ u32 k = 0; while (k + 52 <= n) { u32 l; memcpy(&l, q + k, 4); char t[48]; memcpy(t, q + k + 4, 48); t[47] = 0; if (l > n - k - 52 || !t[0]) return; int da = ram_finde(t); if (da >= 0 && !ram[da].vorgabe) { k += (52 + l + 3) & ~3u; continue; } int i = ram_neu(t); if (i < 0) return; if (!ram[i].p || l > ram[i].platz) { free(ram[i].p); ram[i].p = malloc(l + 1); ram[i].platz = l; } if (!ram[i].p) { memset(&ram[i], 0, sizeof ram[i]); k += (52 + l + 3) & ~3u; continue; } memcpy(ram[i].p, q + k + 52, l); ram[i].l = l; k += (52 + l + 3) & ~3u; } }
 /* Erster Start: „Transfer auf Festplatte“ aus, sonst kopiert das Spiel vor jedem Rennen Filme auf eine Festplatte, die es hier nicht gibt. Alles andere, auch
  * die Grafikstufe („Hoch“), bleibt wie vom Spiel vorgegeben. Sobald es seine Einstellungen selbst schreibt, gelten die. Geaendert wird nur im Speicher */
 void platte_vorgabe(void){ static const char N[] = "TEXTE\\GAME.CFG"; if (ram_finde(N) >= 0) return; u32 l; u8 *b = platte_holen(N, &l); if (!b) return; if (l != 113 || b[0x31] != 2) { free(b); return; }
-    b[0x31] = 1; int i = ram_neu(N); if (i < 0) { free(b); return; } free(ram[i].p); ram[i].p = b; ram[i].l = ram[i].platz = l; }
+    b[0x31] = 1; int i = ram_neu(N); if (i < 0) { free(b); return; } free(ram[i].p); ram[i].p = b; ram[i].l = ram[i].platz = l; ram[i].vorgabe = 1; }

@@ -6,4 +6,5 @@ void lesen_ruhe(void);                      /* vor jedem anderen Dateizugriff: w
 int  lesen_frei(void);                      /* nichts laeuft nebenher, und das ist auch sicher */
 void lesen_nutzen(void);                    /* das OS wartet gerade auf die Karte */
 extern struct lese_zahlen { u32 nebenher, selbst, us, stapel, verloren; } lese_z;
+void lesen_retten(int an);
 #endif

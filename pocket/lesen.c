@@ -65,6 +65,7 @@ static int vl_poll(void){ return of_file_async_poll(); }
 /* Der Zeitgeber laeuft sonst nur beim Schlafen (main.c), und nie, solange nebenher gelesen wird */
 static void leer(void){}
 static void retten(int an){ if (vl_retten == an) return; vl_retten = an; if (an) { lese_z.verloren++; plat_log("Lesebefehl haengt\n"); of_timer_set_callback(leer, 1000); } else of_timer_stop(); }
+void lesen_retten(int an){ retten(an); }     /* fuer sichern.c, das selbst liest; vorher lesen_ruhe() */
 /* laeuft noch etwas? Fertige Stuecke uebernehmen. Die Meldung kommt vom OS (fertig), die Abfrage hilft nur, falls sie ausbleibt */
 static int vl_takt(int gleich){
     static u32 t0; if (vl_i < 0) return 0; u32 t = plat_us(); if (!vl_da && (gleich || t - t0 > 2000)) { t0 = t; if (vl_poll()) vl_da = 1; } if (!vl_da) { if (t - vl_seit > VL_FRIST) retten(1); return 1; }

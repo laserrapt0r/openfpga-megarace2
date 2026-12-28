@@ -1,8 +1,8 @@
-MegaRace II for Analogue Pocket (openfpgaOS app)
+MegaRace 2 for Analogue Pocket (openfpgaOS app)
 ================================================
 
 This package contains NO game data. You need your own copy of the DOS game
-MegaRace II (Cryo Interactive / Mindscape, 1996), as sold by
+MegaRace 2 (Cryo Interactive / Mindscape, 1996), as sold by
 GOG.com. It is not affiliated with or endorsed by the rights holders.
 
 1. Unzip this package to the root of your SD card and merge the folders.
@@ -14,7 +14,7 @@ GOG.com. It is not affiliated with or endorsed by the rights holders.
                      *.INI, *.DIG, *.HLZ and *.DAT files and the folders CARS,
                      DATA640, MUSIC, OBJS, RESO, SFX, SOURIS and TEXTE.
    Zipping the whole game folder without MEGARACE2.gog works as well.
-3. Start the core "MegaRace II" and choose the entry of your language. One
+3. Start the core "MegaRace 2" and choose the entry of your language. One
    language is enough. Each language has its own settings and saved games.
 
 Tested: version 1.01 from GOG.com
@@ -42,15 +42,28 @@ Controls
   Docked: the triggers accelerate and brake.
   The button layout expects the game's default keys.
 
+USB keyboard and mouse in the dock: the mouse operates the menus, the keyboard
+uses the game's keys (arrows, Space / Enter: fire, Tab / right Shift: weapons,
+Esc: pause bar, back). Names can be typed. Layout by game language: QWERTY,
+QWERTZ (de), AZERTY (fr). Pointer speed: Core Settings > Mouse speed (Dock).
+
+Analogizer: Core Settings > Enable Analogizer, then signal type and timing
+(Y/C PAL only together with 576i PAL). SNAC Adapter: PlayStation controller on
+the adapter. Use both only with the adapter inserted, never with a game
+cartridge in the slot.
+
 Core Settings > Races and videos: 400 lines (default) or 480 lines.
+Core Settings > Cheat: ... : top speed, no damage, endless ammo, money, start
+track, laps, track map, quit = finish. All off by default, no restart needed.
 
 Settings and saved games are stored in Saves/. The game can only save between two
 races of a championship. The picture on the right shows what is in a slot.
 
-Naming saved games: select a slot in the load/save screen, choose the letters
-with L and R, add a letter with Y, delete with X, then save. To rename a saved
-game, load it, change the name and save it to the same slot. Loading replaces
-the championship in progress. Replays are named the same way when saving them.
+Naming saved games: click a slot in the load/save screen and leave the pointer
+on its name. L and R change the last letter, A adds one, B deletes one; or type
+the name on a keyboard. Select or Enter renames the saved game in this slot. A
+new saved game gets its name when you save it. Replays are named the same way
+after a race; there, Select and Enter save the replay.
 
 How it works: the core translates the original program into RISC-V code while
 it runs and answers its DOS, BIOS, VGA and sound calls. No game code is

@@ -28,4 +28,5 @@ openfpgaCore describes the tools it needs. At 95 MHz the timing closes with the 
 ## License
 
 openfpgaCore is Apache-2.0 and contains parts by others under their own licenses, see
-[../docs/openfpgaCore_NOTICE.txt](../docs/openfpgaCore_NOTICE.txt). New files in the patch carry their license in the header.
+[../docs/openfpgaCore_NOTICE.txt](../docs/openfpgaCore_NOTICE.txt). The PlayStation controller
+interface by Katsumi Degawa in it is free for non-commercial use only. New files in the patch carry their license in the header.

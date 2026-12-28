@@ -1,23 +1,26 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* hw.c - Zeitgeber, Interruptverteiler, Tastatur, VGA-Register */
 #include "dos.h"
-u8 dac[768]; int dac_neu, pal_folgt; int maus_x, maus_y, maus_k, maus_dx, maus_dy;
+u8 dac[768]; int dac_neu, pal_folgt; u32 pal_nr; int maus_x, maus_y, maus_k, maus_dx, maus_dy; u32 maus_zeit;
 static u32 irr, imr, isr, last_us, pit_teil, pit_soll, pit_zaehl; static int pit_hi, pit_rw = 3, pit_halt; static u32 pit_wert; static u8 p61;
 static int dac_w, dac_r, seq_i, crtc_i, gfx_i; static u8 seqr[8], crtc[32], gfxr[16];
-static u8 kq[64], kb; static u32 kq_h, kq_t, kb_us;
-void hw_taste(int s, int an){ if (kq_h - kq_t > 60) return; if (s & 0x100) kq[kq_h++ & 63] = 0xE0; kq[kq_h++ & 63] = (u8)((s & 0x7F) | (an ? 0 : 0x80)); }
+static u8 kq[64], kz[64], kb, kbz; static u32 kq_h, kq_t, kb_us;
+int hw_taste(int s, int an, int z){ if (kq_h - kq_t > 60) return 0; if (s & 0x100) kz[kq_h & 63] = 1, kq[kq_h++ & 63] = 0xE0; kz[kq_h & 63] = (u8)z; kq[kq_h++ & 63] = (u8)((s & 0x7F) | (an ? 0 : 0x80)); return 1; }
+/* Knoepfe (wer 1) und USB-Tastatur (wer 2) koennen dieselbe Taste halten: Das Spiel erfaehrt nur, wann sie gedrueckt und wann sie von beiden losgelassen ist */
+int hw_taste_von(int wer, int s, int an, int z){ static u8 h[0x200]; int neu = an ? h[s] | wer : h[s] & ~wer; if (!h[s] != !neu && !hw_taste(s, an, z)) return 0; h[s] = (u8)neu; return 1; }
+int hw_taste_leer(void){ return kq_h == kq_t; }
 /* BIOS-Tastenpuffer */
 static const char tz[] = "\0\0331234567890-=\b\tqwertyuiop[]\r\0asdfghjkl;'`\0\\zxcvbnm,./\0*\0 ";
 int taste_zu(int z){ if (z >= 'A' && z <= 'Z') z += 32; for (int i = 2; i < (int)sizeof tz - 1; i++) if (z && tz[i] == z) return i; return 0; }      /* Zeichen -> Taste */
 void bios_ablegen(u32 v){ u32 t = r16(0x41C), n = t + 2 == 0x3E ? 0x1E : t + 2; if (n != r16(0x41A)) { w16(0x400 + t, v); w16(0x41C, n); } }      /* Scancode << 8 | Zeichen */
-void bios_int9(void){ u32 s = kb; if (!(s & 0x80) && s < 0x59) bios_ablegen(s << 8 | (s < sizeof tz - 1 ? (u8)tz[s] : 0)); io_out(0x20, 0x20, 1); }
+void bios_int9(void){ u32 s = kb; if (!(s & 0x80) && s < 0x59 && kbz != 1) bios_ablegen(s << 8 | (kbz ? kbz : s < sizeof tz - 1 ? (u8)tz[s] : 0)); io_out(0x20, 0x20, 1); }
 int bios_taste(int weg){ u32 k = r16(0x41A); if (k == r16(0x41C)) return -1; int v = (int)r16(0x400 + k); if (weg) w16(0x41A, k + 2 == 0x3E ? 0x1E : k + 2); return v; }
 void hw_init(void){ irr = imr = isr = 0; last_us = plat_us(); pit_soll = pit_zaehl = 65536; for (int i = 0; i < 48; i++) dac[i] = (u8)((i / 3 >> (2 - i % 3) & 1) * 42 + (i / 3 & 8 ? 21 : 0)); dac_neu = 1; }
 static void takt(void){
     u32 t = plat_us(), d = t - last_us; last_us = t; if (d > 200000) d = 200000;
     u64 x = (u64)d * 1251142u + pit_teil; u32 k = (u32)(x >> 20); pit_teil = (u32)x & 0xFFFFF;
     if (k < pit_zaehl) pit_zaehl -= k; else { k -= pit_zaehl; pit_zaehl = pit_soll - k % pit_soll; irr |= 1; }
-    if (kq_h != kq_t && !((irr | isr) & 2) && t - kb_us > 1000) { kb = kq[kq_t++ & 63]; kb_us = t; irr |= 2; } }
+    if (kq_h != kq_t && !((irr | isr) & 2) && t - kb_us > 1000) { kbz = kz[kq_t & 63]; kb = kq[kq_t++ & 63]; kb_us = t; irr |= 2; } }
 int hw_faellig(void){ takt(); ton_takt(); u32 p = irr & ~imr; p &= -p; return cpu.iff && p && !(isr && p >= (isr & -isr)); }
 /* So viele Mikrosekunden kommt sicher keine Unterbrechung vom Zeitgeber oder der Tastatur; 0 = es steht schon etwas an */
 u32 hw_frei_us(void){ takt(); if (!cpu.iff || (irr & ~imr) || isr || kq_h != kq_t) return 0; return pit_zaehl * 53 / 64; }

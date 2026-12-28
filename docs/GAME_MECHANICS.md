@@ -1,4 +1,4 @@
-# MegaRace II: Game mechanics
+# MegaRace 2: Game mechanics
 
 **English** · [Deutsch](SPIELMECHANIK.md)
 
