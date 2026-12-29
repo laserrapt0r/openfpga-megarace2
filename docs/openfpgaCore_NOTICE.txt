@@ -78,5 +78,9 @@ Added by the MegaRace 2 core (not part of the original notice)
     All rights reserved. "This program is freeware for non-commercial use."
     Changes by nand2mario (2023) and RndMnkIII (2024).
 
-The bitstream contains this file. The MegaRace 2 core is a free,
-non-commercial project.
+* src/fpga/targets/pocket/third_party/openrtl_sdram/
+    The SDRAM controller adapts the approach of openRTL mem/sdram -
+    Copyright (c) 2026 Obsidian.dev - MIT License.
+
+The bitstream contains these parts. The MegaRace 2 core is a free,
+non-commercial project. The license texts are in openfpgaCore_LICENSES.txt.

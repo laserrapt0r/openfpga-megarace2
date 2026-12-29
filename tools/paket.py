@@ -104,7 +104,7 @@ def main():
     crlf = lambda t: t.replace("\r\n", "\n").replace("\n", "\r\n").encode()
     d[K + "info.txt"] = d["MEGARACE2_INSTALL.txt"] = crlf(open(W + "/docs/INSTALL.txt", encoding="utf-8").read())
     t = "MegaRace 2 core for Analogue Pocket: license texts and notices of all parts"
-    for n, p in (("MegaRace 2 core - LICENSE", W + "/LICENSE"), ("openfpgaOS SDK - LICENSE", a.sdk + "/LICENSE"), ("openfpgaOS SDK - NOTICE", a.sdk + "/NOTICE"), ("openfpgaCore - NOTICE", W + "/docs/openfpgaCore_NOTICE.txt"), ("VexiiRiscv and SpinalHDL - LICENSE", W + "/docs/VexiiRiscv_LICENSE.txt"), ("musl - COPYRIGHT", a.sdk + "/src/sdk/musl/COPYRIGHT"), ("GCC Runtime Library Exception", W + "/docs/GCC_RUNTIME_EXCEPTION.txt")):
+    for n, p in (("MegaRace 2 core - LICENSE", W + "/LICENSE"), ("openfpgaOS SDK - LICENSE", a.sdk + "/LICENSE"), ("openfpgaOS SDK - NOTICE", a.sdk + "/NOTICE"), ("openfpgaCore - NOTICE", W + "/docs/openfpgaCore_NOTICE.txt"), ("openfpgaCore - license texts of its parts", W + "/docs/openfpgaCore_LICENSES.txt"), ("VexiiRiscv and SpinalHDL - LICENSE", W + "/docs/VexiiRiscv_LICENSE.txt"), ("musl - COPYRIGHT", a.sdk + "/src/sdk/musl/COPYRIGHT"), ("GCC Runtime Library Exception", W + "/docs/GCC_RUNTIME_EXCEPTION.txt")):
         t += "\n\n==== %s ====\n\n%s" % (n, open(p, encoding="utf-8", errors="replace").read())
     t += "\n\n==== Cephes ====\n\nmegarace2.elf uses polynomial coefficients for sine, cosine and arctangent from the\nCephes Math Library by Stephen L. Moshier, https://www.netlib.org/cephes/\n"
     t += "\n\n==== Modified files ====\n\nmr25.rbf_r and os.bin are a modified build of openfpgaCore 1.0.0. The changes are listed in\n%s/tree/main/fpga\n" % URL
