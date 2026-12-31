@@ -61,7 +61,7 @@ def liste(n, i, b, m, opt, reg): return {"name": n, "id": i, "type": "list", "en
 def lies(p): return open(p, "rb").read()
 
 def main():
-    a = argparse.ArgumentParser(); a.add_argument("--datum", default="2026-12-29")
+    a = argparse.ArgumentParser(); a.add_argument("--datum", default="2026-12-31")
     a.add_argument("--sdk", default=os.environ.get("OPENFPGA_SDK") or os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "openfpga-breakfree/openfpgaSDK-1.0.0")); a = a.parse_args()
     version = re.search(r'#define VERSION "([^"]+)"', open(W + "/pocket/main.c", encoding="utf-8").read())[1]
     man = {z.split()[1][2:]: z.split()[0] for z in open(a.sdk + "/runtime/MANIFEST") if z.strip() and z[0] != "#"}

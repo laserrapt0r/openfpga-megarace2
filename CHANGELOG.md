@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.1 – 2026-12-31
+
+- The core no longer has a time limit for waiting on the graphics unit, which stands still while the Pocket menu is open. A precaution: no crash after a
+  long pause is known in this core
+
 ## 1.0.0 – 2026-12-29
 
 - First full release. For everyone who still has 0.3.2, it also brings the changes of 0.3.3 to 0.3.5 below

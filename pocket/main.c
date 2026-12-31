@@ -10,7 +10,7 @@
 #include <stdlib.h>
 #include <stdarg.h>
 #include <unistd.h>
-#define VERSION "1.0.0"
+#define VERSION "1.0.1"
 static u8 gast[GAST_ALLES] __attribute__((aligned(4096))), bildspeicher[VRAM_GROSS] __attribute__((aligned(64)));
 #ifdef FEST
 u32 plat_us(void);

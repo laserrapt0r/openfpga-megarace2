@@ -4,6 +4,10 @@
  * gleich oft da, und die Bildfilter des Pocket vergroessern sie ganzzahlig. Den Platz fuer 640x400 gibt es nur im eigenen Bitstream (fpga/) */
 #include "of.h"
 typedef unsigned u32;
+/* Solange das Menue des Pocket offen ist, arbeitet die Grafikeinheit nicht weiter. Das SDK haelt das Programm nach 50 Mio. Abfragen an (rund 10 s). Dauert das Warten
+ * laenger als sonst je, fragt es darum nur noch jede Millisekunde, das reicht fuer Stunden */
+static unsigned geduld; static __attribute__((noinline, cold)) void gedulden(void);
+#define OF_GPU_WAIT_HOOK() do { if (__builtin_expect(++geduld > 1000000, 0)) gedulden(); } while (0)
 #include "of_gpu.h"
 #include "of_cache.h"
 #include "of_video.h"
@@ -29,6 +33,7 @@ static void bild_holt(void){ nummer++; bt_holen(of_time_us()); }
 static void bildtakt(unsigned *n, unsigned *seit){ of_video_timing_t z = {0}; of_video_get_timing(&z); *n = z.vblank_count; *seit = (unsigned)z.last_vblank_us; }
 static void bild_holt(void){}
 #endif
+static void gedulden(void){ const unsigned t = of_time_us(); while (of_time_us() - t < 1000) { } }
 static void warte_gpu(unsigned m){
 #if defined BILDTEST && defined GPU_US       /* im Simulator ist die Kopie sofort fertig */
     static unsigned l; if (m != l) { l = m; unsigned t = of_time_us(); of_gpu_kick(); while (of_time_us() - t < GPU_US) ; }
@@ -113,7 +118,7 @@ void gpu_zeigen(const unsigned char *q, int b, int h, const unsigned char *d, in
     bz_bild(q, b, h, d, von, mitte, d2, bis);
 #endif
     if (pal) { of_gpu_kick(); warte_gpu(fertig[0]); sicherer_zeitpunkt(); }
-    marke = of_gpu_flip_to(platz); of_gpu_kick(); if (pal) of_gpu_wait(marke);
+    geduld = 0; marke = of_gpu_flip_to(platz); of_gpu_kick(); if (pal) of_gpu_wait(marke);
 #ifdef BILDTEST
     { unsigned t = of_time_us(); bt_melden(nummer, t, pal != 0); bt_zeigen(nummer, t + (pal ? 0 : GPU_US)); }
 #endif
