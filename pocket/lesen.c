@@ -9,6 +9,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "of.h"
+#include "of_video.h"
 #include "../src/dos.h"
 #include "../src/platte.h"
 #include "lesen.h"
@@ -70,8 +71,14 @@ void lesen_retten(int an){ retten(an); }     /* fuer sichern.c, das selbst liest
 static int vl_takt(int gleich){
     static u32 t0; if (vl_i < 0) return 0; u32 t = plat_us(); if (!vl_da && (gleich || t - t0 > 2000)) { t0 = t; if (vl_poll()) vl_da = 1; } if (!vl_da) { if (t - vl_seit > VL_FRIST) retten(1); return 1; }
     retten(0); if (vl_err < 0) { vl_nr[vl_i] = 0; plat_log("Vorleser: Fehler %d\n", vl_err); } vl_i = -1; return 0; }
+/* Uhr fuer die langen Fristen. Ist das Menue des Pocket offen, zaehlt sie nicht weiter: Entweder steht das Programm (Luecke), oder es laeuft und nur die Bildwechsel (vblank_count)
+ * bleiben aus. Nachgesehen wird alle 100 ms; hat sich der Zaehler noch nie bewegt, sagt er nichts */
+static u32 wach_us(void){
+    static u32 vor, weg, wann, n; static int lebt, steht; const u32 t = plat_us(), d = t - vor; vor = t;
+    if (t - wann >= 100000) { of_video_timing_t v; of_video_get_timing(&v); if (v.vblank_count != n) lebt = 1, steht = 0; else steht = lebt; n = v.vblank_count; wann = t; }
+    if (steht || d > 1000000) weg += d; return t - weg; }
 /* Solange nebenher gelesen wird, nimmt das OS keinen anderen Zugriff an */
-void lesen_ruhe(void){ u32 t = plat_us(); while (vl_takt(1)) if (plat_us() - t > 5000000) return; }
+void lesen_ruhe(void){ u32 t = wach_us(); while (vl_takt(1)) if (wach_us() - t > 5000000) return; }
 int lesen_frei(void){ return vl_i < 0; }
 /* Stuecke zaehlen im Archiv ab ARCHIV_AB */
 #define ARCHIV_AB 0x100000u
@@ -84,7 +91,7 @@ int roh_bereit(u32 ab, u32 n){
     was = 0; return 1; }
 void roh_voraus(u32 ab, u32 ende){ if (vl_aus || vl_takt(0)) return; for (u32 b = ab / VL_B, k = 0; k < VL_WEIT && b * VL_B < ende; k++, b++) if (!vl_finde(b)) { vl_hole(b); return; } }
 /* auf ein Stueck warten, notfalls mehrmals anfordern; 0 = nicht zu bekommen */
-static u8 *vl_warte(u32 b){ u32 t = plat_us(); u8 *q; while (!(q = vl_finde(b))) { if (vl_i < 0) vl_hole(b); else if (!vl_takt(1)) continue; lesen_nutzen(); if (plat_us() - t > VL_GEDULD) return 0; } return q; }
+static u8 *vl_warte(u32 b){ u32 t = wach_us(); u8 *q; while (!(q = vl_finde(b))) { if (vl_i < 0) vl_hole(b); else if (!vl_takt(1)) continue; lesen_nutzen(); if (wach_us() - t > VL_GEDULD) return 0; } return q; }
 static int roh_lesen_(int was, u32 ab, void *p, u32 n){
     u8 *z = p; if (!n) return 1; if (ab >= gr[was] || n > gr[was] - ab) return 0; int selbst = 0;
     if (!vl_aus) while (n) { u32 b = ab / VL_B + (was == ARCHIV ? ARCHIV_AB : 0), o = ab % VL_B, m = VL_B - o; if (m > n) m = n; u8 *q = vl_finde(b);

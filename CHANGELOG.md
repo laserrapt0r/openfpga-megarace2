@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.2 – 2026-12-31
+
+- The time limit for the SD card no longer runs while the Pocket menu is open. Without this the game could crash if the menu was opened during loading, stayed
+  open for more than about 45 seconds and the card did not answer meanwhile. Found in the simulator, not seen on the device
+
 ## 1.0.1 – 2026-12-31
 
 - The core no longer has a time limit for waiting on the graphics unit, which stands still while the Pocket menu is open. A precaution: no crash after a
